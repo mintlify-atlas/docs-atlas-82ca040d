@@ -1,0 +1,274 @@
+---
+title: "AI Providers"
+description: "Connect Risuai to OpenAI, Claude, Gemini, Ollama, and many more AI backends."
+---
+
+Risuai supports a wide range of AI providers out of the box, from commercial cloud APIs to free and fully local models. You only need to configure one provider to start chatting — but you can add as many as you like and switch between them at any time.
+
+## Where to enter API keys
+
+All provider credentials are managed in **Settings → AI Settings**. Open the settings panel (gear icon), navigate to the **AI** tab, and you will find dedicated fields for each provider's API key, endpoint URL, and model selection.
+
+<Tip>
+  Changes to AI settings take effect immediately — no restart required.
+</Tip>
+
+---
+
+## Supported providers
+
+<Tabs>
+  <Tab title="OpenAI">
+    ### OpenAI (GPT series)
+
+    OpenAI's GPT models are among the most capable general-purpose models available. Risuai supports the full GPT-4, GPT-4o, and GPT-3.5 families via the standard OpenAI API, as well as the newer Responses API endpoint.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Get your API key">
+        Sign in at [platform.openai.com](https://platform.openai.com) and create an API key under **API Keys**.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **OpenAI** section.
+      </Step>
+      <Step title="Enter your key">
+        Paste your API key into the **OpenAI API Key** field.
+      </Step>
+      <Step title="Select a model">
+        Choose your preferred model (e.g. `gpt-4o`, `gpt-4-turbo`, `gpt-3.5-turbo`) from the model dropdown, or type a custom model ID.
+      </Step>
+    </Steps>
+
+    <Note>
+      Risuai also supports the **OpenAI Responses API** (`requestOpenAIResponseAPI`) for models that use the newer response format.
+    </Note>
+  </Tab>
+
+  <Tab title="Anthropic Claude">
+    ### Anthropic (Claude)
+
+    Risuai has native support for the Anthropic Messages API, including Claude 3 Opus, Sonnet, and Haiku, as well as legacy Claude 2 models. Prompt caching and extended thinking are supported where available.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Get your API key">
+        Create an account at [console.anthropic.com](https://console.anthropic.com) and generate an API key.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **Anthropic / Claude** section.
+      </Step>
+      <Step title="Enter your key">
+        Paste your key into the **Claude API Key** field.
+      </Step>
+      <Step title="Select a model">
+        Choose a model such as `claude-opus-4-5`, `claude-sonnet-4-5`, or `claude-haiku-3-5`.
+      </Step>
+    </Steps>
+
+    <Note>
+      **AWS Bedrock** users can also access Claude models through Risuai's AWS Bedrock Claude integration, which uses SigV4 request signing.
+    </Note>
+  </Tab>
+
+  <Tab title="Google Gemini">
+    ### Google Gemini
+
+    Risuai connects to Google's Gemini models via the Google Cloud Vertex AI and Gemini API. Gemini 1.5 Pro, Gemini 1.5 Flash, and Gemini 2.x models are all supported.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Get your API key">
+        Visit [aistudio.google.com](https://aistudio.google.com) to generate a Gemini API key, or use a service account for Vertex AI.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **Google / Gemini** section.
+      </Step>
+      <Step title="Enter your key">
+        Paste your API key into the **Google API Key** field.
+      </Step>
+      <Step title="Select a model">
+        Choose a Gemini model from the dropdown.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="OpenRouter">
+    ### OpenRouter
+
+    [OpenRouter](https://openrouter.ai) is a unified API gateway that provides access to dozens of models — including GPT-4, Claude, Mistral, LLaMA, and more — through a single API key. It is ideal if you want to experiment with many providers without managing multiple keys.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Get your API key">
+        Sign up at [openrouter.ai](https://openrouter.ai) and create an API key from your dashboard.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **OpenRouter** section.
+      </Step>
+      <Step title="Enter your key">
+        Paste your key into the **OpenRouter API Key** field.
+      </Step>
+      <Step title="Select a model">
+        Browse the full model list at [openrouter.ai/models](https://openrouter.ai/models) and enter the model ID (e.g. `anthropic/claude-3.5-sonnet`, `openai/gpt-4o`).
+      </Step>
+    </Steps>
+
+    <Tip>
+      OpenRouter supports pay-per-token billing across all providers, making it a cost-effective way to access premium models.
+    </Tip>
+  </Tab>
+
+  <Tab title="Ollama">
+    ### Ollama (local models)
+
+    [Ollama](https://ollama.com) lets you run open-source LLMs locally on your own hardware. Risuai connects to Ollama's local HTTP server, so your conversations never leave your machine.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Install and run Ollama">
+        Download and install Ollama from [ollama.com](https://ollama.com), then pull a model:
+        ```bash
+        ollama pull llama3.2
+        ```
+        Ollama starts a local server at `http://localhost:11434` by default.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **Ollama** section.
+      </Step>
+      <Step title="Set the Ollama URL">
+        Enter the URL of your Ollama server (default: `http://localhost:11434`).
+      </Step>
+      <Step title="Set the model name">
+        Enter the model name exactly as it appears in `ollama list` (e.g. `llama3.2`, `mistral`, `gemma3`).
+      </Step>
+    </Steps>
+
+    <Warning>
+      Ollama must be running before you open Risuai. If Ollama is not started, requests will fail immediately.
+    </Warning>
+  </Tab>
+
+  <Tab title="Ooba (TextGen WebUI)">
+    ### Ooba — Text Generation WebUI
+
+    [Text Generation WebUI](https://github.com/oobabooga/text-generation-webui) (also called "Ooba") is a popular web UI for running local models. Risuai supports both the legacy WebSocket streaming API and the newer OpenAI-compatible `/v1/completions` endpoint.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Start Text Generation WebUI">
+        Launch Text Generation WebUI with the API enabled:
+        ```bash
+        python server.py --api --listen
+        ```
+        The API is available at `http://localhost:5000` by default.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **Text Generation WebUI** section.
+      </Step>
+      <Step title="Set the API URL">
+        Enter your WebUI's base URL in the **Blocking URL** field (e.g. `http://localhost:5000/api/v1/generate`). For streaming, set the **Stream URL** field (e.g. `ws://localhost:5000/api/v1/stream`).
+      </Step>
+    </Steps>
+
+    <Note>
+      Risuai auto-detects which Ooba API format to use based on the model selected. The newer OpenAI-compatible format (`/v1/completions`) is preferred when available.
+    </Note>
+  </Tab>
+
+  <Tab title="DeepInfra">
+    ### DeepInfra
+
+    [DeepInfra](https://deepinfra.com) offers hosted inference for open-source models including LLaMA, Mistral, and others, accessed via an OpenAI-compatible API.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Get your API key">
+        Sign up at [deepinfra.com](https://deepinfra.com) and copy your API key from the dashboard.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **DeepInfra** section.
+      </Step>
+      <Step title="Enter your key and model">
+        Paste your key and select a supported DeepInfra model.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="AI Horde">
+    ### AI Horde (free distributed inference)
+
+    [AI Horde](https://stablehorde.net) is a free, community-powered distributed inference network. Anyone can contribute compute, and anyone can use it — no API key required for anonymous use (though registering gives you priority).
+
+    **Setup:**
+
+    <Steps>
+      <Step title="(Optional) Register for an API key">
+        Visit [stablehorde.net](https://stablehorde.net) to register and get an API key for faster responses. Anonymous requests use the key `0000000000`.
+      </Step>
+      <Step title="Open AI Settings">
+        In Risuai, open **Settings → AI Settings** and locate the **AI Horde** section.
+      </Step>
+      <Step title="Enter your key (optional)">
+        Paste your API key if you have one, or leave blank for anonymous use.
+      </Step>
+      <Step title="Select a model">
+        Enter the Horde model name you want to use (e.g. `auto` to let the Horde pick the best available worker).
+      </Step>
+    </Steps>
+
+    <Warning>
+      AI Horde requests are handled by volunteer workers, so response times can vary significantly. Use `auto` as the model for the fastest results.
+    </Warning>
+  </Tab>
+</Tabs>
+
+---
+
+## Additional providers
+
+Risuai also has built-in support for the following providers:
+
+| Provider | Notes |
+|---|---|
+| **Cohere** | Command R and Command R+ models via `api.cohere.com` |
+| **KoboldAI** | Connect to a local or remote KoboldAI server |
+| **NovelAI** | Kayra and Clio story generation models |
+| **NovelList** | Supertrin and Damsel models via `tringpt.com` |
+| **WebLLM** | In-browser inference using WebGPU (no server required) |
+| **Reverse Proxy** | Use any OpenAI-compatible endpoint with a custom URL and key |
+
+---
+
+## Custom providers via plugins
+
+Risuai's plugin system (API v3.0) lets you add entirely new AI providers. A plugin can register a custom provider function that Risuai will call just like any built-in provider.
+
+<Note>
+  See the [Plugins documentation](/plugins/overview) for a full guide on writing and installing provider plugins.
+</Note>
+
+---
+
+## Tips on choosing a provider
+
+<CardGroup cols={2}>
+  <Card title="Best quality" icon="star">
+    Use **Claude** (Anthropic) or **GPT-4o** (OpenAI) for the most coherent, instruction-following roleplay. These are the top commercial options.
+  </Card>
+  <Card title="Free / no credit card" icon="coins">
+    **AI Horde** is completely free. **Google Gemini** has a generous free tier. **Ollama** is free if you have the hardware.
+  </Card>
+  <Card title="Privacy / offline" icon="lock">
+    **Ollama** and **Text Generation WebUI** run entirely on your machine — no data ever leaves your device.
+  </Card>
+  <Card title="Many models, one key" icon="key">
+    **OpenRouter** gives you access to dozens of providers and models through a single API key and billing account.
+  </Card>
+</CardGroup>

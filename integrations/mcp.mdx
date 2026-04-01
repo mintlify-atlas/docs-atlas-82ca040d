@@ -1,0 +1,144 @@
+---
+title: "MCP (Model Context Protocol)"
+description: "Connect Risuai to MCP servers to give AI models access to external tools, file systems, web search, and more."
+---
+
+## What is MCP?
+
+The **Model Context Protocol (MCP)** is an open standard for connecting AI models to external tools and data sources. An MCP server exposes a set of callable *tools* — functions the AI can invoke during a conversation to fetch information, perform actions, or interact with external services.
+
+Risuai acts as an **MCP client**: it connects to one or more MCP servers, discovers their available tools, and makes those tools available to the AI model during chat. When the model decides to call a tool, Risuai routes the request to the appropriate server and returns the result back to the model.
+
+<Note>
+  Risuai implements MCP protocol versions `2024-11-05` and `2025-03-26`. Both Streamable HTTP transport and legacy SSE transport are supported.
+</Note>
+
+---
+
+## Built-in MCP tools
+
+Risuai ships with several internal MCP clients that work without any external server. You can enable them directly from the MCP import dialog.
+
+| Internal ID | Name | Description |
+|---|---|---|
+| `internal:fs` | File System Client | Read and write files via the browser File System Access API (Chrome/Edge only) |
+| `internal:aiaccess` | AI Access Client | Let the model call another LLM (normal or lite) as a sub-task |
+| `internal:googlesearch` | Google Search Client | Search the web using Google |
+| `internal:dice` | Dice Tool | Roll dice in standard notation (e.g. `2d6+3`, `d20`) |
+| `internal:graphmem` | Graph Memory Client | Persistent graph-based memory for long-term context |
+| `internal:risuai` | Risu Access Client | Internal access to Risuai characters, chats, and modules |
+
+---
+
+## Connecting an MCP server
+
+<Steps>
+  <Step title="Open the MCP import dialog">
+    In Risuai, open **Settings → AI Settings** and find the **MCP / Modules** section. Click **Import MCP Module**.
+  </Step>
+  <Step title="Enter the server URL or select a preset">
+    A dialog will appear with a text input and a list of presets. You can:
+    - Type or paste an HTTPS URL (e.g. `https://mcp.example.com/sse`)
+    - Select a built-in internal tool (e.g. `internal:dice`)
+    - Use a `stdio:` JSON descriptor for local process-based servers (desktop app only)
+
+    **Example presets available in the dialog:**
+    - `internal:aiaccess` — LLM Call Client
+    - `internal:fs` — File System Client
+    - `internal:googlesearch` — Google Search Client
+    - `internal:dice` — Dice Tool Client
+    - `internal:graphmem` — Graph Memory Client
+    - `https://mcp.paypal.com/sse` — PayPal MCP
+    - `https://mcp.linear.app/sse` — Linear MCP
+    - `https://browser.mcp.cloudflare.com/sse` — Cloudflare Browser MCP
+    - `https://mcp.deepwiki.com/mcp` — DeepWiki MCP
+  </Step>
+  <Step title="Confirm the connection">
+    Risuai will perform a handshake with the server, retrieve its metadata, and add it as a **Module** in your save. A success notification will show the server's name.
+  </Step>
+</Steps>
+
+<Warning>
+  Only `https://` URLs, `http://localhost`, `http://127.x.x.x`, `internal:`, `stdio:`, and `plugin:` URLs are accepted for security reasons. Arbitrary HTTP endpoints are not permitted.
+</Warning>
+
+---
+
+## stdio MCP servers (desktop app only)
+
+If you are running the Risuai **desktop application** (Tauri build), you can connect to MCP servers that run as local processes using the `stdio:` transport. This is useful for MCP servers distributed as CLI tools.
+
+Use the following JSON descriptor format:
+
+```json
+stdio:{"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/dir"]}
+```
+
+You can also pass environment variables:
+
+```json
+stdio:{"command": "my-mcp-server", "args": ["--port", "8080"], "env": {"API_KEY": "my-key"}}
+```
+
+<Warning>
+  `stdio:` MCP servers require the **desktop (Tauri) version** of Risuai. They are not supported in the web or Docker builds.
+</Warning>
+
+---
+
+## OAuth-authenticated MCP servers
+
+Some remote MCP servers require OAuth 2.0 authentication. Risuai handles the full OAuth flow automatically:
+
+1. When connecting to a server that returns HTTP `401`, Risuai initiates the OAuth flow.
+2. A browser window opens to the provider's authorization page.
+3. After you authorize, paste the authorization code into the dialog that appears.
+4. Risuai exchanges the code for an access token and stores a refresh token for future sessions.
+
+---
+
+## Tool types
+
+MCP tools can return several content types that Risuai renders in chat:
+
+| Content type | Description |
+|---|---|
+| `text` | Plain text or JSON response shown inline in the conversation |
+| `image` | Base64-encoded image (e.g. a screenshot or chart) rendered in chat |
+| `audio` | Base64-encoded audio data |
+| `resource` | A URI-based resource with associated MIME type and text content |
+
+---
+
+## How tools appear in conversations
+
+When the AI model decides to use a tool during a response, Risuai:
+
+1. Intercepts the tool call request from the model.
+2. Routes it to the appropriate MCP server.
+3. Returns the tool result back to the model as context.
+4. The model continues generating its response using the tool output.
+
+Tool calls are stored persistently in the chat and can be inspected later. Each tool call is encoded as a `<tool_call>` marker in the message, linked to the full call data including the tool name, arguments, and response.
+
+---
+
+## Configuring MCP in settings
+
+MCP servers are stored as **Modules** in your current Risuai save file. Each module has:
+
+- A **name** (from the server's metadata)
+- A **description** noting the server URL
+- An automatically created **lorebook entry** with the server's name, version, and any instructions the server provides
+
+To **remove** a module, open **Settings → Modules** and delete the relevant entry.
+
+<Tip>
+  Modules are per-save. If you switch to a different save file, you will need to re-add your MCP modules.
+</Tip>
+
+---
+
+## Plugin-defined MCP tools
+
+Risuai plugins can register custom MCP-compatible tool providers using `plugin:` URLs. These behave like external MCP servers but run entirely within the plugin sandbox. See the [Plugins documentation](/plugins) for details.

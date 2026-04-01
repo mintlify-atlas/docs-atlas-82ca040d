@@ -1,0 +1,572 @@
+---
+title: "API Reference"
+description: "Complete reference for the Risuai global object in plugin API v3.0"
+---
+
+# API Reference
+
+All plugin functionality in API v3.0 is accessed through the global `Risuai` object (also aliased as `risuai`).
+
+<Warning>
+**All methods return Promises.** Due to the iframe-based sandboxing architecture, every method call goes through `postMessage` communication, making them asynchronous. Always use `await` or `.then()` when calling any `Risuai` method.
+</Warning>
+
+## Version Properties
+
+```typescript
+Risuai.apiVersion               // string — e.g. "3.0"
+Risuai.apiVersionCompatibleWith // string[] — e.g. ["3.0"]
+```
+
+---
+
+## Character API
+
+### `getCharacter()`
+
+Gets the currently active character.
+
+```typescript
+getCharacter(): Promise<any>
+```
+
+```javascript
+const character = await Risuai.getCharacter();
+console.log(character.name);
+console.log(character.description);
+```
+
+<Note>
+`Risuai.getChar()` is a deprecated alias. Prefer `getCharacter()` in new plugins.
+</Note>
+
+---
+
+### `setCharacter(character)`
+
+Saves the modified current character.
+
+```typescript
+setCharacter(character: any): Promise<void>
+```
+
+<ParamField body="character" type="any" required>
+  The character object to save. Obtain with `getCharacter()`, modify fields, then pass back here.
+</ParamField>
+
+```javascript
+const char = await Risuai.getCharacter();
+char.description = 'An updated description.';
+await Risuai.setCharacter(char);
+```
+
+<Note>
+`Risuai.setChar(character)` is a deprecated alias. Prefer `setCharacter()` in new plugins.
+</Note>
+
+---
+
+### `getCharacterFromIndex(index)`
+
+Gets a character by its position in the database.
+
+```typescript
+getCharacterFromIndex(index: number): Promise<any | null>
+```
+
+<ParamField body="index" type="number" required>
+  Zero-based index of the character in the database.
+</ParamField>
+
+<ResponseField name="returns" type="any | null">
+  The character object, or `null` if no character exists at that index.
+</ResponseField>
+
+```javascript
+const character = await Risuai.getCharacterFromIndex(0);
+if (character) {
+  console.log(character.name);
+}
+```
+
+---
+
+### `setCharacterToIndex(index, character)`
+
+Saves a character at a specific index.
+
+```typescript
+setCharacterToIndex(index: number, character: any): Promise<void>
+```
+
+<ParamField body="index" type="number" required>
+  Zero-based index of the target slot.
+</ParamField>
+
+<ParamField body="character" type="any" required>
+  The character object to write.
+</ParamField>
+
+```javascript
+const char = await Risuai.getCharacterFromIndex(0);
+char.description = 'Updated description';
+await Risuai.setCharacterToIndex(0, char);
+```
+
+---
+
+### `getCurrentCharacterIndex()`
+
+Returns the index of the currently selected character.
+
+```typescript
+getCurrentCharacterIndex(): Promise<number>
+```
+
+<ResponseField name="returns" type="number">
+  Zero-based index of the active character.
+</ResponseField>
+
+```javascript
+const charIndex = await Risuai.getCurrentCharacterIndex();
+```
+
+---
+
+### `getCurrentChatIndex()`
+
+Returns the index of the currently selected chat session for the active character.
+
+```typescript
+getCurrentChatIndex(): Promise<number>
+```
+
+<ResponseField name="returns" type="number">
+  Zero-based index of the active chat.
+</ResponseField>
+
+```javascript
+const chatIndex = await Risuai.getCurrentChatIndex();
+```
+
+---
+
+### `getChatFromIndex(characterIndex, chatIndex)`
+
+Gets a specific chat session.
+
+```typescript
+getChatFromIndex(characterIndex: number, chatIndex: number): Promise<any | null>
+```
+
+<ParamField body="characterIndex" type="number" required>
+  Zero-based index of the character.
+</ParamField>
+
+<ParamField body="chatIndex" type="number" required>
+  Zero-based index of the chat session for that character.
+</ParamField>
+
+<ResponseField name="returns" type="any | null">
+  The chat object, or `null` if not found.
+</ResponseField>
+
+```javascript
+const charIndex = await Risuai.getCurrentCharacterIndex();
+const chatIndex = await Risuai.getCurrentChatIndex();
+const chat = await Risuai.getChatFromIndex(charIndex, chatIndex);
+```
+
+---
+
+### `setChatToIndex(characterIndex, chatIndex, chat)`
+
+Saves a chat session at a specific position.
+
+```typescript
+setChatToIndex(characterIndex: number, chatIndex: number, chat: any): Promise<void>
+```
+
+<ParamField body="characterIndex" type="number" required>
+  Zero-based index of the character.
+</ParamField>
+
+<ParamField body="chatIndex" type="number" required>
+  Zero-based index of the chat session.
+</ParamField>
+
+<ParamField body="chat" type="any" required>
+  The chat object to save.
+</ParamField>
+
+```javascript
+const charIndex = await Risuai.getCurrentCharacterIndex();
+const chatIndex = await Risuai.getCurrentChatIndex();
+const chat = await Risuai.getChatFromIndex(charIndex, chatIndex);
+// modify chat...
+await Risuai.setChatToIndex(charIndex, chatIndex, chat);
+```
+
+---
+
+## Database API
+
+### `getDatabase(keys?)`
+
+Gets a subset of the Risuai database. Returns `null` if the user has not granted database access consent.
+
+```typescript
+getDatabase(includeOnly?: string[] | 'all'): Promise<DatabaseSubset | null>
+```
+
+<ParamField body="includeOnly" type="string[] | 'all'">
+  An array of allowed key names to retrieve, or `'all'` (default) to fetch all allowed keys. Passing specific keys improves performance.
+</ParamField>
+
+<ResponseField name="returns" type="DatabaseSubset | null">
+  A `DatabaseSubset` object limited to allowed keys, or `null` if consent was not given.
+</ResponseField>
+
+<Expandable title="Allowed database keys">
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `characters` | `any[]` | Array of characters and group chats |
+| `modules` | `RisuModule[]` | Risuai modules |
+| `enabledModules` | `string[]` | IDs of enabled modules |
+| `moduleIntergration` | `string` | Module integration settings |
+| `pluginV2` | `RisuPlugin[]` | Plugin V2 instances |
+| `personas` | `Persona[]` | User personas |
+| `plugins` | `RisuPlugin[]` | Plugin instances |
+| `pluginCustomStorage` | `object` | Plugin custom storage |
+| `temperature` | `number` | AI temperature (0–100) |
+| `askRemoval` | `boolean` | Ask before removing messages |
+| `maxContext` | `number` | Max context tokens |
+| `maxResponse` | `number` | Max response tokens |
+| `frequencyPenalty` | `number` | Frequency penalty (0–100) |
+| `PresensePenalty` | `number` | Presence penalty (0–100) |
+| `theme` | `string` | UI theme name |
+| `textTheme` | `string` | Text theme name |
+| `lineHeight` | `number` | Line height setting |
+| `seperateModelsForAxModels` | `boolean` | Separate models for auxiliary |
+| `seperateModels` | `object` | Per-role model configurations |
+| `customCSS` | `string` | Custom CSS styles |
+| `guiHTML` | `string` | Custom GUI HTML |
+| `colorSchemeName` | `string` | Color scheme name |
+| `characterOrder` | `any` | Character ordering |
+| `selectedPersona` | `any` | Selected persona |
+
+</Expandable>
+
+```javascript
+// Fetch all allowed keys
+const db = await Risuai.getDatabase();
+
+// Fetch only specific keys (recommended for performance)
+const db = await Risuai.getDatabase(['characters', 'personas']);
+
+if (db) {
+  console.log(db.characters);
+}
+```
+
+---
+
+### `setDatabase(db)`
+
+Performs a full database save including cloud sync. Use when you need changes to be persisted across devices.
+
+```typescript
+setDatabase(db: DatabaseSubset): Promise<void>
+```
+
+<ParamField body="db" type="DatabaseSubset" required>
+  The modified database subset to save.
+</ParamField>
+
+```javascript
+const db = await Risuai.getDatabase();
+db.characters.push(newCharacter);
+await Risuai.setDatabase(db);
+```
+
+---
+
+### `setDatabaseLite(db)`
+
+Performs a lightweight database save without full sync. Faster than `setDatabase()`, but changes may not sync across devices immediately.
+
+```typescript
+setDatabaseLite(db: DatabaseSubset): Promise<void>
+```
+
+<ParamField body="db" type="DatabaseSubset" required>
+  The modified database subset to save.
+</ParamField>
+
+```javascript
+const db = await Risuai.getDatabase(['temperature']);
+db.temperature = 80;
+await Risuai.setDatabaseLite(db);
+```
+
+<Tip>
+Use `setDatabaseLite()` for frequent or non-critical updates (e.g., UI preferences), and `setDatabase()` when the data must be fully persisted and synced.
+</Tip>
+
+---
+
+## Network
+
+### `nativeFetch(url, options?)`
+
+Makes a network request using Risuai's fetch infrastructure, which includes CORS handling and proxy support. Preferred over the browser's `fetch()` for external API calls.
+
+```typescript
+nativeFetch(url: string, options?: RequestInit): Promise<Response>
+```
+
+<ParamField body="url" type="string" required>
+  The request URL.
+</ParamField>
+
+<ParamField body="options" type="RequestInit">
+  Standard `fetch` options: `method`, `headers`, `body`, `signal`, etc.
+</ParamField>
+
+<ResponseField name="returns" type="Promise<Response>">
+  A standard `Response` object.
+</ResponseField>
+
+```javascript
+const response = await Risuai.nativeFetch('https://api.example.com/chat', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${await Risuai.getArgument('api_key')}`
+  },
+  body: JSON.stringify({ query: 'hello' })
+});
+
+const data = await response.json();
+```
+
+---
+
+## Utilities
+
+### `getRuntimeInfo()`
+
+Returns information about the current Risuai runtime environment.
+
+```typescript
+getRuntimeInfo(): Promise<{ apiVersion: string; platform: string; saveMethod: string }>
+```
+
+<ResponseField name="apiVersion" type="string">
+  The running API version, e.g. `"3.0"`.
+</ResponseField>
+
+<ResponseField name="platform" type="string">
+  The platform, e.g. `"web"` or `"electron"`.
+</ResponseField>
+
+<ResponseField name="saveMethod" type="string">
+  The storage backend, e.g. `"indexeddb"` or `"filesystem"`.
+</ResponseField>
+
+```javascript
+const info = await Risuai.getRuntimeInfo();
+console.log(info.apiVersion);  // "3.0"
+console.log(info.platform);    // "web"
+console.log(info.saveMethod);  // "indexeddb"
+```
+
+---
+
+### `unwarpSafeArray(safeArray)`
+
+Converts a `SafeClassArray<T>` into a standard JavaScript array. Use this whenever an API returns a `SafeClassArray`.
+
+```typescript
+unwarpSafeArray<T>(safeArray: SafeClassArray<T>): Promise<T[]>
+```
+
+<ParamField body="safeArray" type="SafeClassArray<T>" required>
+  The safe array container to unwrap.
+</ParamField>
+
+<ResponseField name="returns" type="T[]">
+  A standard JavaScript array containing all items.
+</ResponseField>
+
+```javascript
+const items = await Risuai.unwarpSafeArray(safeArray);
+for (const item of items) {
+  console.log(item);
+}
+```
+
+---
+
+### `searchTranslationCache(partialKey)`
+
+Searches the LLM translation cache for entries whose key contains the given substring.
+
+```typescript
+searchTranslationCache(partialKey: string): Promise<{ key: string; value: string }[]>
+```
+
+<ParamField body="partialKey" type="string" required>
+  A substring to match against cache keys.
+</ParamField>
+
+<ResponseField name="returns" type="Array">
+  Array of `{ key, value }` objects for all matching cache entries.
+</ResponseField>
+
+```javascript
+const results = await Risuai.searchTranslationCache('hello');
+for (const { key, value } of results) {
+  console.log(`${key} => ${value}`);
+}
+```
+
+---
+
+### `getTranslationCache(key)`
+
+Gets a single entry from the LLM translation cache by exact key.
+
+```typescript
+getTranslationCache(key: string): Promise<string | null>
+```
+
+<ParamField body="key" type="string" required>
+  The exact cache key to look up.
+</ParamField>
+
+<ResponseField name="returns" type="string | null">
+  The cached translation string, or `null` if not found.
+</ResponseField>
+
+```javascript
+const translation = await Risuai.getTranslationCache('hello world');
+if (translation) {
+  console.log('Cached translation:', translation);
+}
+```
+
+---
+
+## Plugin Lifecycle
+
+### `onUnload(callback)`
+
+Registers a function to run when the plugin is unloaded (e.g., when the user disables the plugin or reloads all plugins). Use this to clean up event listeners and resources.
+
+```typescript
+onUnload(func: () => void | Promise<void>): Promise<void>
+```
+
+<ParamField body="func" type="() => void | Promise<void>" required>
+  Cleanup callback function. May be async.
+</ParamField>
+
+```javascript
+await Risuai.onUnload(async () => {
+  console.log('Plugin unloading — cleaning up...');
+  // Remove event listeners, cancel observers, etc.
+});
+```
+
+---
+
+### `loadPlugins()`
+
+Forces a reload of all plugins. Use sparingly — this is a disruptive operation.
+
+```typescript
+loadPlugins(): Promise<void>
+```
+
+```javascript
+await Risuai.loadPlugins();
+```
+
+---
+
+## Permissions
+
+### `requestPluginPermission(permission)`
+
+Prompts the user to grant a specific permission. Returns `true` if granted.
+
+Some APIs require explicit user consent before they can be used. Call this method before accessing protected functionality.
+
+```typescript
+requestPluginPermission(permission: string): Promise<boolean>
+```
+
+<ParamField body="permission" type="string" required>
+  The permission to request. Available values:
+
+  | Value | Grants access to |
+  |-------|-----------------|
+  | `fetchLogs` | `getFetchLogs()` — recent LLM HTTP request logs |
+  | `db` | Database read/write access |
+  | `mainDom` | Main document DOM access |
+  | `replacer` | Body interceptors |
+</ParamField>
+
+<ResponseField name="returns" type="boolean">
+  `true` if the user granted the permission, `false` otherwise.
+</ResponseField>
+
+```javascript
+const granted = await Risuai.requestPluginPermission('fetchLogs');
+if (granted) {
+  const logs = await Risuai.getFetchLogs();
+}
+```
+
+---
+
+## Fetch Logs
+
+### `getFetchLogs()`
+
+Returns a log of recent LLM HTTP requests. Requires the `fetchLogs` permission to be granted via `requestPluginPermission()`.
+
+```typescript
+getFetchLogs(): Promise<FetchLogEntry[] | null>
+```
+
+<ResponseField name="returns" type="FetchLogEntry[] | null">
+  Array of log entries, or `null` if consent was not given.
+
+  <Expandable title="FetchLogEntry fields">
+    <ResponseField name="url" type="string">Request URL</ResponseField>
+    <ResponseField name="body" type="string">Request body</ResponseField>
+    <ResponseField name="status" type="number">HTTP status code (optional)</ResponseField>
+    <ResponseField name="response" type="string">Response body text (optional)</ResponseField>
+    <ResponseField name="error" type="string">Error message if request failed (optional)</ResponseField>
+    <ResponseField name="timestamp" type="number">Unix timestamp (milliseconds) of the request</ResponseField>
+  </Expandable>
+</ResponseField>
+
+```javascript
+const granted = await Risuai.requestPluginPermission('fetchLogs');
+if (!granted) {
+  console.log('Permission denied');
+  return;
+}
+
+const logs = await Risuai.getFetchLogs();
+if (logs) {
+  for (const entry of logs) {
+    console.log(`[${new Date(entry.timestamp).toISOString()}] ${entry.url}`);
+    console.log(`Status: ${entry.status}`);
+  }
+}
+```

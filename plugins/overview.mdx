@@ -1,0 +1,201 @@
+---
+title: "Plugins overview"
+description: "Extend Risuai with custom JavaScript plugins — add new AI providers, manipulate the UI, store data, and expose tools to the AI through MCP."
+---
+
+## What are Risuai plugins?
+
+Risuai plugins are JavaScript extensions that run alongside the application to add new features, customize behavior, and integrate with external services. A plugin is a single `.js` file that you import directly into Risuai. Once loaded, it has access to a rich API for interacting with characters, chat history, the user interface, network requests, and more.
+
+Plugins can:
+
+- **Register custom AI providers** — connect any LLM backend to Risuai's generation pipeline.
+- **Manipulate the DOM** — add buttons, overlays, and status indicators to the Risuai interface.
+- **Store persistent data** — save preferences and state that sync across devices or stay device-local.
+- **Expose MCP tools** — provide custom [Model Context Protocol](https://modelcontextprotocol.io/) tools that the AI can call during generation.
+- **Process text** — intercept and transform AI output, user input, and request/response messages at multiple pipeline stages.
+- **Build custom UIs** — render full-screen panels or floating widgets inside a sandboxed iframe.
+
+## The sandbox model
+
+All API v3.0 plugins run inside a **sandboxed iframe** that is hidden by default. This architecture provides isolation, security, and custom UI support simultaneously.
+
+```
++=========================================+
+|   Main Risuai Application               |
+|                                         |
+|  +===================================+  |
+|  |  Plugin iframe (hidden by default)|  |
+|  |                                   |  |
+|  |  - Your plugin code               |  |
+|  |  - Custom UI (optional)           |  |
+|  |  - Full access to Risuai API      |  |
+|  +===================================+  |
+|                                         |
+|  Main DOM access via getRootDocument()  |
++=========================================+
+```
+
+**Your plugin has access to two separate DOM contexts:**
+
+| Context | How to access | Restrictions |
+|---|---|---|
+| Plugin iframe DOM | Standard `document` object | None — full DOM API available |
+| Main Risuai DOM | `await Risuai.getRootDocument()` | Restricted via `SafeDocument`/`SafeElement` wrappers |
+
+Prefer building custom UIs inside your iframe's `document`. Only reach into the main document via `getRootDocument()` when necessary — that API may have additional restrictions added in future releases.
+
+## API v3.0 overview
+
+The entire plugin API is available through the global `Risuai` object (also aliased as `risuai`):
+
+```javascript
+// Version information
+console.log(Risuai.apiVersion); // "3.0"
+
+// Get current character
+const character = await Risuai.getCharacter();
+
+// Access the main document
+const rootDoc = await Risuai.getRootDocument();
+```
+
+<Warning>
+**All API methods are async.** Because plugins run in an iframe and communicate with the main application via `postMessage`, every `Risuai.*` method returns a Promise — even ones that look synchronous. Always use `await` or `.then()`.
+
+```javascript
+// Wrong — character will be a Promise object, not character data
+const character = Risuai.getCharacter();
+
+// Correct
+const character = await Risuai.getCharacter();
+```
+</Warning>
+
+## Key capabilities
+
+<AccordionGroup>
+  <Accordion title="Custom AI providers">
+    Register any HTTP-based LLM backend as a selectable provider in Risuai. Your provider function receives an OpenAI-format message array along with generation parameters, and returns either a string or a `ReadableStream<string>` for streaming.
+
+    ```javascript
+    await Risuai.addProvider('MyProvider', async (args, abortSignal) => {
+      const response = await Risuai.nativeFetch('https://api.example.com/chat', {
+        method: 'POST',
+        body: JSON.stringify({ messages: args.prompt_chat }),
+        signal: abortSignal
+      });
+      const data = await response.json();
+      return { success: true, content: data.choices[0].message.content };
+    });
+    ```
+  </Accordion>
+
+  <Accordion title="DOM manipulation">
+    Add elements, listen for events, and observe changes in both the plugin iframe and the main Risuai document. Main-document access goes through `SafeElement` wrappers that enforce sanitization and attribute restrictions.
+
+    ```javascript
+    const rootDoc = await Risuai.getRootDocument();
+    const badge = await rootDoc.createElement('div');
+    await badge.setStyle('position', 'fixed');
+    await badge.setStyle('bottom', '10px');
+    await badge.setStyle('right', '10px');
+    await badge.setTextContent('Plugin active');
+    const body = await rootDoc.querySelector('body');
+    await body.appendChild(badge);
+    ```
+  </Accordion>
+
+  <Accordion title="Storage">
+    Three storage options with different scoping and sync behavior:
+
+    | Storage | Scope | Syncs across devices |
+    |---|---|---|
+    | `Risuai.pluginStorage` | Save-file specific | Yes |
+    | `Risuai.safeLocalStorage` | Device-local, shared between plugins | No |
+    | `await Risuai.getLocalPluginStorage()` | Device-local, JSON values (not strings only) | No |
+
+    ```javascript
+    // Syncs with the save file — use for user preferences
+    await Risuai.pluginStorage.setItem('theme', 'dark');
+
+    // Device-local — use for device-specific data
+    await Risuai.safeLocalStorage.setItem('device_id', 'abc123');
+    ```
+  </Accordion>
+
+  <Accordion title="MCP tools">
+    Expose custom tools to the AI through the Model Context Protocol. The AI can invoke your tools during generation; your handler returns structured content.
+
+    ```javascript
+    await Risuai.registerMCP(
+      { identifier: 'plugin:my-tools', name: 'My Tools', version: '1.0.0', description: '...' },
+      async () => [{ name: 'get_weather', description: 'Get weather for a city',
+        inputSchema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] }
+      }],
+      async (toolName, content) => {
+        if (toolName === 'get_weather') {
+          return [{ type: 'text', text: `Weather in ${content.city}: sunny` }];
+        }
+        return [{ type: 'text', text: 'Unknown tool' }];
+      }
+    );
+    ```
+  </Accordion>
+
+  <Accordion title="Script handlers and replacers">
+    Hook into the text-processing pipeline at four stages:
+
+    | Mode | When it runs |
+    |---|---|
+    | `'input'` | Before user input is sent |
+    | `'output'` | After AI output is received |
+    | `'display'` | Before content is rendered to the user |
+    | `'process'` | During generation processing |
+
+    ```javascript
+    Risuai.addRisuScriptHandler('display', async (content) => {
+      return content.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    });
+    ```
+
+    Replacers let you modify the full message array before it goes to the AI (`'beforeRequest'`), or the raw response string after it comes back (`'afterRequest'`).
+  </Accordion>
+</AccordionGroup>
+
+## Security model
+
+API v3.0 implements multiple layers of protection:
+
+- **Iframe isolation** — plugins cannot access the main application's JavaScript scope directly.
+- **`SafeElement` wrappers** — all main-document DOM access goes through a restricted interface.
+- **Attribute restrictions** — only `x-` prefixed custom attributes can be get/set on main-document elements.
+- **HTML sanitization** — all HTML set via `setInnerHTML`/`setOuterHTML` is processed by DOMPurify; `<script>` tags and dangerous attributes are removed automatically.
+- **Event filtering** — only safe event types are forwarded; keyboard events are delayed by a random amount to prevent timing-based fingerprinting.
+- **URL validation** — `createAnchorElement` only accepts `http`/`https` URLs; others become `#`.
+- **Element whitelist** — `createElement` only creates whitelisted HTML tags; unsupported tags become `<div>`.
+- **Structured cloning** — all data crossing the iframe boundary is transferred using structured cloning, preventing prototype pollution.
+- **Permission prompts** — sensitive operations (such as reading fetch logs or accessing the database) require explicit user consent via `requestPluginPermission`.
+
+## Finding and installing community plugins
+
+Community plugins are typically shared as raw `.js` files hosted on GitHub or other public URLs.
+
+<Steps>
+  <Step title="Find a plugin">
+    Browse community plugins shared in the Risuai community channels, GitHub repositories, or forums. Plugins are single `.js` files.
+  </Step>
+  <Step title="Review the source">
+    Before importing, read the plugin source code. Because plugins can make network requests and access your character data, only install plugins from authors you trust.
+  </Step>
+  <Step title="Import the plugin">
+    In Risuai, open **Plugin Settings**, then click **Import Plugin** and select your `.js` file. The plugin metadata (name, description, arguments, links) is parsed from the file header comments.
+  </Step>
+  <Step title="Configure arguments">
+    If the plugin defines `//@arg` fields (such as an API key or a setting), fill them in from the plugin's settings panel before use.
+  </Step>
+</Steps>
+
+<Tip>
+If the plugin provides an `//@update-url`, Risuai can check for newer versions automatically. Keep your plugins updated to receive bug fixes and new features.
+</Tip>

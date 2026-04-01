@@ -1,0 +1,147 @@
+---
+title: "Assets"
+description: "Embed images, audio, and video in characters and chats — including emotion images, backgrounds, and in-message media."
+---
+
+Assets are media files — images, audio clips, and video — that you attach to characters or embed directly in chat messages. Risuai stores assets inside save files and references them by ID, so they travel with your characters when you export and share them.
+
+---
+
+## Emotion images
+
+Characters in the **Waifulike** or other portrait-enabled layouts can display different images depending on the emotional context of a response.
+
+Each emotion image is a name-and-file pair. When the model generates a response, Risuai's emotion processing picks the image whose label best matches the tone of the output and displays it in the portrait panel.
+
+<Steps>
+  <Step title="Open character edit">
+    Select a character and open the edit view.
+  </Step>
+  <Step title="Go to the Assets or Expressions section">
+    Find the emotion images panel in the character editor.
+  </Step>
+  <Step title="Add an emotion entry">
+    Click **+** to add a new entry. Give it a label (e.g., `happy`, `sad`, `angry`, `neutral`) and upload an image file.
+  </Step>
+  <Step title="Repeat for each expression">
+    Add as many expressions as you need. More expressions give the character a richer visual range.
+  </Step>
+</Steps>
+
+<Tip>
+The emotion label is matched against the model's output using a sub-model or embedding-based processor. Use clear, common emotional words as labels for best results. You can adjust the emotion processing method under **Settings → Bot → Emotion Processer**.
+</Tip>
+
+### View modes
+
+Each character has a **View Screen** setting that controls whether and how images are shown:
+
+| Mode | Description |
+|---|---|
+| `emotion` | Display emotion images based on the model's output |
+| `imggen` | Generate images via Stable Diffusion instead of using static assets |
+| `none` | No portrait displayed |
+
+---
+
+## Background images
+
+You can set a custom background image that fills the entire chat area.
+
+<Tabs>
+  <Tab title="Global background">
+    A global background applies to all chats regardless of character.
+
+    <Steps>
+      <Step title="Open Settings → Display → Others">
+        Navigate to the **Others** tab in Display settings.
+      </Step>
+      <Step title="Enable Use Custom Background">
+        Toggle **Use Custom Background** on. A file picker opens automatically.
+      </Step>
+      <Step title="Select an image">
+        Choose a PNG, WebP, or GIF file. The image is saved into your profile and used as the chat background.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Per-character background HTML">
+    Each character has a **Background HTML** field that lets you supply an HTML snippet displayed behind the chat. This supports Risuai's `{{variable}}` parser syntax and can reference assets using inlay syntax.
+
+    You can set this field directly on the character, or use a Lua trigger script with `setBackgroundEmbedding(id, html)`.
+  </Tab>
+</Tabs>
+
+---
+
+## Additional assets
+
+**Additional assets** are a per-character asset library: a list of `[name, path, type]` triples that you can reference in chat messages and background HTML. They appear as an asset panel next to the chat when enabled.
+
+<Steps>
+  <Step title="Open character edit → Assets">
+    Find the **Additional Assets** section in the character editor.
+  </Step>
+  <Step title="Upload files">
+    Add image, audio, or video files. Each entry gets a name you use to reference it.
+  </Step>
+  <Step title="Enable preview">
+    In **Settings → Display → Others**, enable **Use Additional Assets Preview** to show the asset panel during chat.
+  </Step>
+</Steps>
+
+You can control the maximum width of the asset panel with the **Asset Width** slider in **Settings → Display → Size and Speed**. Set it to `Hidden (0)` to hide the panel entirely or `Unlimited (-1)` for no width cap.
+
+---
+
+## Embedding media in chat messages
+
+Risuai uses an **inlay** system to embed media inline in message content. Inlays are referenced with a special syntax and resolved to actual files at render time.
+
+```
+{{inlay::asset-id-here}}
+{{inlayed::asset-id-here}}
+```
+
+- `{{inlay::id}}` — embeds a media asset by its stored ID
+- `{{inlayed::id}}` — same, but marks the asset as already processed (used internally by scripts)
+
+You can generate these references from Lua scripts:
+
+```lua
+-- Generate an image via Stable Diffusion and embed it
+local img = generateImage(id, "a smiling anime girl"):await()
+-- img is now "{{inlay::some-uuid}}"
+```
+
+---
+
+## Audio and sound effects
+
+<Tabs>
+  <Tab title="Message sound">
+    Risuai can play a short sound when a new message arrives. Enable **Play Message Sound** in **Settings → Display → Others**.
+  </Tab>
+  <Tab title="Audio assets">
+    Audio files uploaded as additional assets can be embedded in chat messages using the inlay syntax. Risuai renders embedded audio as a playable element in the chat.
+  </Tab>
+</Tabs>
+
+---
+
+## Supported file formats
+
+| Type | Formats |
+|---|---|
+| Images | PNG, WebP, GIF, and others accepted by the browser |
+| Audio | MP3, WAV, OGG, and other browser-supported audio formats |
+| Video | MP4 and other browser-supported video formats |
+
+<Note>
+By default, Risuai restricts the file types that can be uploaded as assets. You can allow additional extensions by enabling **Allow All Extension Files** in **Settings → Advanced**.
+</Note>
+
+---
+
+## Image compression
+
+When importing character cards or uploading images, Risuai can optionally compress images to save space. Toggle **Image Compression** in **Settings → Bot → Others** to control this behavior.

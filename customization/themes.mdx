@@ -1,0 +1,175 @@
+---
+title: "Themes"
+description: "Customize Risuai's appearance with built-in themes, color schemes, custom CSS, and GUI HTML."
+---
+
+Risuai gives you several layers of control over the UI's appearance: you can pick a layout theme, choose from preset color schemes, fine-tune individual colors, inject custom CSS, or replace the chat view entirely with your own HTML.
+
+All of these options live in **Settings → Display → Theme**.
+
+## Layout themes
+
+The theme selector controls the overall layout of the chat interface.
+
+| Theme | Description |
+|---|---|
+| **Standard Risu** | The default layout with a sidebar and centered chat area |
+| **Waifulike** | A side-by-side layout that displays the character portrait alongside the chat |
+| **Mobile Chat** | A compact layout optimized for mobile screens |
+| **CardBoard** | An alternative card-based layout |
+| **Custom HTML** | Replace the entire chat view with your own HTML template |
+
+<Steps>
+  <Step title="Open Settings">
+    Click the gear icon or open **Settings** from the sidebar.
+  </Step>
+  <Step title="Go to Display">
+    Select the **Display** section, then click the **Theme** tab.
+  </Step>
+  <Step title="Select a theme">
+    Choose a layout from the **Theme** dropdown. The interface updates immediately.
+  </Step>
+</Steps>
+
+### Waifulike width settings
+
+When using the **Waifulike** theme, two sliders let you control the portrait panel width:
+
+- **Waifu Width** — controls the primary portrait area (50–200%)
+- **Waifu Width 2** — controls the secondary panel width (20–150%)
+
+---
+
+## Color schemes
+
+Color schemes change the palette used across the whole interface without affecting the layout. Risuai ships with several presets.
+
+<Tabs>
+  <Tab title="Dark schemes">
+    | Name | Description |
+    |---|---|
+    | **default** | Dracula-inspired dark blue-purple palette (the default) |
+    | **dark** | Neutral near-black dark theme |
+    | **galaxy** | Deep navy with cyan accents |
+    | **nature** | Forest green tones |
+    | **realblack** | Pure `#000000` backgrounds for AMOLED displays |
+    | **monokai-black** | Monokai dark with warm brown borders |
+  </Tab>
+  <Tab title="Light schemes">
+    | Name | Description |
+    |---|---|
+    | **light** | Clean white background with dark text |
+    | **monokai-light** | Monokai light variant with off-white tones |
+  </Tab>
+  <Tab title="Accent schemes">
+    | Name | Description |
+    |---|---|
+    | **cherry** | Deep red background with orange accents |
+  </Tab>
+</Tabs>
+
+To apply a preset, open **Settings → Display → Theme** and choose from the **Color Scheme** dropdown.
+
+### Custom color scheme
+
+Select **Custom** from the **Color Scheme** dropdown to reveal individual color pickers. You can adjust:
+
+| Property | What it affects |
+|---|---|
+| **Background** (`bgcolor`) | Main panel and chat background |
+| **Dark Background** (`darkbg`) | Sidebars, secondary panels |
+| **Color 1** (`borderc`) | Primary borders and accents |
+| **Color 2** (`selected`) | Selected item highlight |
+| **Color 3** (`draculared`) | Alert and error color |
+| **Color 4** (`darkBorderc`) | Secondary borders |
+| **Color 5** (`darkbutton`) | Button backgrounds |
+| **Text Color** (`textcolor`) | Primary text |
+| **Text Color 2** (`textcolor2`) | Secondary / muted text |
+
+You must also set the **type** (Light or Dark), which controls how text theming behaves when using the Standard or High Contrast text modes.
+
+#### Exporting and importing custom schemes
+
+Use the download and upload icons next to the color pickers to export your scheme as a `colorScheme.json` file or import one you received from another user.
+
+```json
+{
+  "bgcolor": "#1a1a2e",
+  "darkbg": "#16213e",
+  "borderc": "#0f3460",
+  "selected": "#533483",
+  "draculared": "#e94560",
+  "textcolor": "#f5f5f5",
+  "textcolor2": "#a0a0b0",
+  "darkBorderc": "#0f3460",
+  "darkbutton": "#0f3460",
+  "type": "dark"
+}
+```
+
+---
+
+## Text theme
+
+The **Text Color** setting (separate from the color scheme) controls how prose in chat messages is styled.
+
+| Option | Description |
+|---|---|
+| **Classic Risu** | Standard contrast — italic text is muted gray, bold uses the primary text color |
+| **High Contrast** | Italic text is yellow, bold text is cyan, providing strong visual separation |
+| **Custom** | Set individual hex colors for normal, italic, bold, italic+bold, single-quoted, and double-quoted text |
+
+---
+
+## Custom CSS
+
+The **Custom CSS** textarea at the bottom of Display settings lets you inject arbitrary CSS rules that apply globally to the interface.
+
+<Note>
+Custom CSS is disabled when **Safe Mode** is active.
+</Note>
+
+Risuai exposes all theme colors as CSS custom properties on `:root`, so your rules can reference them:
+
+```css
+/* Example: increase chat message font size */
+.chat-message {
+  font-size: 1.1rem;
+}
+
+/* Example: use a theme color variable */
+.my-custom-element {
+  background-color: var(--risu-theme-darkbg);
+  color: var(--risu-theme-textcolor);
+}
+```
+
+Available CSS variables:
+
+| Variable | Maps to |
+|---|---|
+| `--risu-theme-bgcolor` | `bgcolor` |
+| `--risu-theme-darkbg` | `darkbg` |
+| `--risu-theme-borderc` | `borderc` |
+| `--risu-theme-selected` | `selected` |
+| `--risu-theme-draculared` | `draculared` |
+| `--risu-theme-textcolor` | `textcolor` |
+| `--risu-theme-textcolor2` | `textcolor2` |
+| `--risu-theme-darkborderc` | `darkBorderc` |
+| `--risu-theme-darkbutton` | `darkbutton` |
+
+---
+
+## Custom GUI HTML
+
+Select **Custom HTML** from the Theme dropdown to replace the chat message area with your own HTML template. An HTML editor appears under the dropdown where you enter your template.
+
+The template supports Risuai's `{{variable}}` parser syntax — you can reference character variables, chat variables, and other dynamic values the same way you would in character prompts.
+
+<Tip>
+Use Custom GUI HTML together with regex scripts to build fully custom chat interfaces — for example, a visual-novel-style layout or a stats panel.
+</Tip>
+
+<Warning>
+Custom HTML is rendered inside the application and can affect layout significantly. Start with a small snippet and preview frequently rather than writing a large template at once.
+</Warning>

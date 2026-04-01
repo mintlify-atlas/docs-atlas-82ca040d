@@ -1,0 +1,158 @@
+---
+title: "Characters"
+description: "Create, customize, and manage AI character cards in Risuai — including emotions, personas, groups, and import/export formats."
+---
+
+Characters are the core of Risuai. Each character is a self-contained persona that defines how the AI behaves, speaks, and responds during a chat session. Characters are stored as **character cards**, a structured format that bundles a persona's personality, lore, and assets into a single portable file.
+
+## What is a character card?
+
+A character card holds all the data needed to bring an AI persona to life:
+
+- **Name** — the character's display name, also used in `{{char}}` template variables
+- **Description** — a detailed prose description of who the character is
+- **Personality** — a concise summary of core personality traits
+- **Scenario** — the story context or setting in which the chat takes place
+- **First message (greeting)** — the opening message the character sends at the start of a new chat
+- **Example messages** — sample dialogue to teach the AI the character's voice and writing style
+- **System prompt** — a character-specific system instruction that prepends to the prompt
+- **Alternate greetings** — multiple opening messages to choose from when starting a new chat
+
+<Note>
+All text fields support template variables such as `{{user}}` (replaced with the user's persona name) and `{{char}}` (replaced with the character's name). These variables are resolved at prompt-build time.
+</Note>
+
+## Creating a character
+
+<Steps>
+  <Step title="Open the character panel">
+    Click the **+** button or select **Add Character** from the sidebar. Choose **Create from Scratch** to start with a blank character.
+  </Step>
+  <Step title="Fill in the basic fields">
+    Enter the character's **Name**, **Description**, **Personality**, and **Scenario**. These form the foundation of every prompt sent to the AI.
+  </Step>
+  <Step title="Write a first message">
+    In the **First Message** field, write the opening line the character will say when a new chat starts. This message is shown at the top of every conversation.
+  </Step>
+  <Step title="Add example messages (optional)">
+    Add message pairs in the **Example Messages** field to demonstrate the character's speaking style. The AI uses these as reference for tone and formatting.
+  </Step>
+  <Step title="Upload a character image">
+    Click the portrait placeholder to upload a PNG, WebP, or GIF image. This image is displayed in the chat interface and can also be embedded directly into exported character card PNGs.
+  </Step>
+  <Step title="Save and start chatting">
+    Your character is saved automatically. Select it from the character list to open the chat interface.
+  </Step>
+</Steps>
+
+## Emotion / expression images
+
+Risuai can display different character images based on the AI's output, creating a visual novel-style experience.
+
+Each **emotion image** is a labeled image paired with a trigger name (for example: `happy`, `sad`, `angry`). When the AI produces output that matches an emotion label — via regex scripts or the emotion detection system — the character portrait switches to the corresponding image.
+
+<Steps>
+  <Step title="Open the character editor">
+    Select your character and navigate to the **Emotions** tab in the editor.
+  </Step>
+  <Step title="Add emotion images">
+    Click **Add Emotion** and upload PNG, WebP, or GIF files. Name each one with an emotion label that the AI can trigger (e.g. `happy`, `neutral`, `cry`).
+  </Step>
+  <Step title="Set the view mode">
+    In the character settings, set **View Screen** to `emotion` so the portrait area displays emotion images during chat.
+  </Step>
+</Steps>
+
+<Tip>
+You can bulk-upload emotion images. Risuai will use the filename (minus extension) as the emotion label automatically.
+</Tip>
+
+## Character import and export
+
+Risuai supports several file formats for sharing and importing characters.
+
+<CardGroup cols={2}>
+  <Card title=".charx" icon="file-zipper">
+    The recommended modern format. A ZIP-based container (Character Card v3 spec) that bundles the character data, images, and assets into one file. Supports the full Risuai feature set.
+  </Card>
+  <Card title="PNG character card" icon="image">
+    A standard PNG image with character data embedded in the file's metadata chunks (`chara` or `ccv3`). Compatible with most SillyTavern-ecosystem tools. Assets are embedded as additional PNG chunks.
+  </Card>
+  <Card title=".risum (module)" icon="puzzle-piece">
+    A Risuai module file. Bundles regex scripts, trigger scripts, and lorebook entries as a reusable, shareable module — not a standalone character.
+  </Card>
+  <Card title=".risup (preset)" icon="sliders">
+    A Risuai preset file containing AI model settings, prompt templates, and sampler parameters. Import via Settings → Presets.
+  </Card>
+</CardGroup>
+
+### Importing a character
+
+<Steps>
+  <Step title="Click Add Character">
+    Select **Import Character** from the add-character menu.
+  </Step>
+  <Step title="Choose your file">
+    Risuai accepts `.charx`, `.png`, `.jpg` / `.jpeg` (CharX-embedded), and `.json` (Character Card v2/v3 JSON). Multiple files can be selected at once.
+  </Step>
+  <Step title="Wait for asset loading">
+    For cards with embedded emotion images or additional assets, a progress indicator will appear while assets are extracted and saved.
+  </Step>
+</Steps>
+
+<Note>
+You can also import characters directly from Chub.ai by passing a `?charahub=` URL parameter, or from the Risuai Hub (RisuRealm) via the **Realm** browser.
+</Note>
+
+### Exporting a character
+
+Open the character editor and click **Export**. Choose the output format:
+
+| Format | Best for |
+|--------|----------|
+| `.charx` | Sharing on Risuai Hub; full feature support |
+| PNG (v3) | Broad compatibility with other front-ends |
+| PNG (v2) | Legacy compatibility |
+| JSON | Debugging or manual editing |
+
+<Warning>
+Exporting as Character Card v2 (PNG) drops some Risuai-specific features. Use `.charx` or PNG v3 when sharing characters that use advanced Risuai functionality.
+</Warning>
+
+## Persona system
+
+A **persona** represents you — the user — inside the chat. Instead of appearing as a generic "User", you can define your own name, description, and even an avatar that the AI will refer to.
+
+The persona name is used wherever `{{user}}` appears in prompts and messages. The persona description can provide the AI with context about who it is talking to.
+
+Configure your persona in **Settings → User Settings → Persona**.
+
+<Tip>
+You can have multiple saved personas and switch between them per character or per chat session.
+</Tip>
+
+## Group characters
+
+A **group** is a special character type that includes two or more individual characters in a single chat. Each character takes turns responding, and Risuai manages the turn order automatically.
+
+<Steps>
+  <Step title="Create a group">
+    Click **Add Character** and select **Create Group**. A new group entry appears in the character list.
+  </Step>
+  <Step title="Add characters to the group">
+    Open the group editor and add existing characters from your library. Each character brings their own personality, description, and lorebook into the conversation.
+  </Step>
+  <Step title="Configure talk ratios">
+    Each character in the group has a **talk ratio** — a weight that controls how often they speak relative to others.
+  </Step>
+  <Step title="Set character active states">
+    Toggle individual characters on or off during a session. Only active characters participate in turn selection.
+  </Step>
+  <Step title="Generate a group image">
+    Click **Generate Group Image** to automatically create a collage portrait from the individual characters' images.
+  </Step>
+</Steps>
+
+<Note>
+Groups also support their own lorebook entries and custom scripts, layered on top of each individual character's settings.
+</Note>

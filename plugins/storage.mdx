@@ -1,0 +1,314 @@
+---
+title: "Storage"
+description: "Plugin storage systems, plugin arguments, and when to use each"
+---
+
+# Storage
+
+Risuai plugins have access to three distinct storage systems, each suited to a different use case, plus a plugin arguments system for user-configurable settings.
+
+## Choosing a Storage System
+
+| | `pluginStorage` | `safeLocalStorage` | `getLocalPluginStorage()` |
+|---|---|---|---|
+| **Scope** | Save-file specific | Device-specific | Device-specific |
+| **Syncs across devices** | Yes (with save file) | No | No |
+| **Shared between plugins** | No | Yes | No |
+| **Value types** | Any JSON-serializable | Strings only | Any JSON-serializable |
+| **Best for** | User preferences, plugin state tied to a character save | Device IDs, cross-plugin coordination | Structured config objects on one device |
+
+**Quick decision guide:**
+- Need sync across devices? → `pluginStorage`
+- Need to share data with other plugins? → `safeLocalStorage`
+- Need structured objects, device-local only? → `getLocalPluginStorage()`
+
+---
+
+## `pluginStorage`
+
+Save-file specific storage that syncs across devices when the same save file is used on multiple devices. Isolated per plugin — other plugins cannot read your `pluginStorage`.
+
+```typescript
+Risuai.pluginStorage: PluginStorage
+```
+
+### Methods
+
+<ParamField body="setItem(key, value)" type="method">
+  Store any JSON-serializable value.
+</ParamField>
+
+<ParamField body="getItem(key)" type="method">
+  Retrieve a stored value. Returns `null` if the key does not exist.
+</ParamField>
+
+<ParamField body="removeItem(key)" type="method">
+  Delete a specific key.
+</ParamField>
+
+<ParamField body="clear()" type="method">
+  Remove all items from this plugin's storage.
+</ParamField>
+
+<ParamField body="keys()" type="method">
+  Returns a `string[]` of all stored keys.
+</ParamField>
+
+<ParamField body="length()" type="method">
+  Returns the number of items currently stored.
+</ParamField>
+
+<ParamField body="key(index)" type="method">
+  Returns the key name at a given numeric index.
+</ParamField>
+
+### Example
+
+```javascript
+// Store values
+await Risuai.pluginStorage.setItem('user_preference', 'dark_mode');
+await Risuai.pluginStorage.setItem('last_sync', Date.now().toString());
+
+// Retrieve values
+const preference = await Risuai.pluginStorage.getItem('user_preference');
+console.log(preference); // "dark_mode"
+
+// List all keys
+const allKeys = await Risuai.pluginStorage.keys();
+console.log(allKeys); // ["user_preference", "last_sync"]
+
+// Count items
+const count = await Risuai.pluginStorage.length();
+
+// Remove one item
+await Risuai.pluginStorage.removeItem('last_sync');
+
+// Wipe everything
+await Risuai.pluginStorage.clear();
+```
+
+<Tip>
+Use `pluginStorage` for any user preference or plugin state that should follow the user across devices — for example, API endpoint settings or the user's preferred theme for your plugin.
+</Tip>
+
+---
+
+## `safeLocalStorage`
+
+Device-specific storage that is **shared between all plugins**. Values are always strings. Useful for device identifiers or cross-plugin coordination.
+
+```typescript
+Risuai.safeLocalStorage: SafeLocalStorage
+```
+
+### Methods
+
+<ParamField body="setItem(key, value)" type="method">
+  Store a string value.
+</ParamField>
+
+<ParamField body="getItem(key)" type="method">
+  Retrieve a stored string. Returns `null` if not found.
+</ParamField>
+
+<ParamField body="removeItem(key)" type="method">
+  Delete a specific key.
+</ParamField>
+
+<ParamField body="clear()" type="method">
+  Remove all items (affects all plugins sharing this storage).
+</ParamField>
+
+<ParamField body="key(index)" type="method">
+  Returns the key name at a given numeric index.
+</ParamField>
+
+<ParamField body="length()" type="method">
+  Returns the total number of stored items.
+</ParamField>
+
+### Example
+
+```javascript
+// Store a device-specific identifier
+await Risuai.safeLocalStorage.setItem('device_id', 'unique-device-uuid');
+
+// Retrieve it later
+const deviceId = await Risuai.safeLocalStorage.getItem('device_id');
+console.log(deviceId); // "unique-device-uuid"
+```
+
+<Warning>
+`safeLocalStorage` values are shared between **all** plugins. Use a unique key prefix (e.g., `myplugin_device_id`) to avoid key collisions with other plugins.
+</Warning>
+
+---
+
+## `getLocalPluginStorage()`
+
+Returns a `SafeLocalPluginStorage` instance: device-local storage that supports **any JSON-serializable value** (not just strings), with generic TypeScript type support. Isolated per plugin.
+
+```typescript
+Risuai.getLocalPluginStorage(): Promise<SafeLocalPluginStorage>
+```
+
+<ResponseField name="returns" type="SafeLocalPluginStorage">
+  A storage instance scoped to this plugin on the current device.
+</ResponseField>
+
+### Methods
+
+<ParamField body="setItem<T>(key, value)" type="method">
+  Store any JSON-serializable value (objects, arrays, numbers, etc.).
+</ParamField>
+
+<ParamField body="getItem<T>(key)" type="method">
+  Retrieve a stored value. Returns `null` if not found. TypeScript generic `T` is supported.
+</ParamField>
+
+<ParamField body="removeItem(key)" type="method">
+  Delete a specific key.
+</ParamField>
+
+<ParamField body="keys()" type="method">
+  Returns a `string[]` of all stored keys.
+</ParamField>
+
+<ParamField body="clear()" type="method">
+  Remove all items from this plugin's local storage.
+</ParamField>
+
+### Example
+
+```javascript
+const storage = await Risuai.getLocalPluginStorage();
+
+// Store a structured object
+await storage.setItem('config', { theme: 'dark', fontSize: 14, autoSave: true });
+
+// Retrieve it
+const config = await storage.getItem('config');
+console.log(config.theme);    // "dark"
+console.log(config.fontSize); // 14
+
+// List keys
+const keys = await storage.keys();
+
+// Remove one key
+await storage.removeItem('config');
+
+// Clear all
+await storage.clear();
+```
+
+```typescript
+// TypeScript: use generics for type safety
+interface PluginConfig {
+  theme: string;
+  fontSize: number;
+}
+
+const storage = await Risuai.getLocalPluginStorage();
+await storage.setItem<PluginConfig>('config', { theme: 'dark', fontSize: 14 });
+const config = await storage.getItem<PluginConfig>('config');
+```
+
+---
+
+## Plugin Arguments
+
+Plugin arguments are user-configurable values defined in the plugin's metadata comments. They appear as editable fields in the Risuai plugin settings UI, allowing users to supply API keys, limits, or other options without modifying the plugin script.
+
+### Defining Arguments
+
+Arguments are declared using the `//@arg` metadata comment at the top of your plugin file:
+
+```javascript
+//@name my_plugin
+//@api 3.0
+//@arg api_key string Your API key
+//@arg max_retries int Maximum retry attempts (default: 3)
+```
+
+**Supported types:** `string`, `int`
+
+**Syntax:** `//@arg <name> <type> <description>`
+
+### `getArgument(name)`
+
+Gets the current value of a plugin argument set by the user.
+
+```typescript
+getArgument(key: string): Promise<string | number | undefined>
+```
+
+<ParamField body="key" type="string" required>
+  The argument name as defined in the `//@arg` metadata comment.
+</ParamField>
+
+<ResponseField name="returns" type="string | number | undefined">
+  The current value, or `undefined` if the argument has not been set.
+</ResponseField>
+
+```javascript
+const apiKey = await Risuai.getArgument('api_key');
+const maxRetries = await Risuai.getArgument('max_retries');
+```
+
+### `setArgument(name, value)`
+
+Programmatically updates the value of a plugin argument. This persists the new value in the user's settings.
+
+```typescript
+setArgument(key: string, value: string | number): Promise<void>
+```
+
+<ParamField body="key" type="string" required>
+  The argument name.
+</ParamField>
+
+<ParamField body="value" type="string | number" required>
+  The new value. Use `string` for `string` args and `number` for `int` args.
+</ParamField>
+
+```javascript
+await Risuai.setArgument('max_retries', 5);
+await Risuai.setArgument('api_key', 'sk-...');
+```
+
+### Full Example
+
+```javascript
+//@name translation_plugin
+//@display-name Translation Plugin
+//@api 3.0
+//@arg api_key string Your DeepL API key
+//@arg target_lang string Target language code (e.g. DE, FR, JA)
+//@arg max_chars int Maximum characters per request
+
+(async () => {
+  try {
+    const apiKey = await Risuai.getArgument('api_key');
+    const targetLang = await Risuai.getArgument('target_lang') || 'EN';
+    const maxChars = await Risuai.getArgument('max_chars') || 5000;
+
+    if (!apiKey) {
+      console.log('No API key set. Please configure the plugin settings.');
+      return;
+    }
+
+    Risuai.addRisuScriptHandler('output', async (content) => {
+      if (content.length > maxChars) return content;
+      // translate content...
+      return content;
+    });
+
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+<Note>
+Deprecated aliases `getArg(key)` and `setArg(key, value)` still work but should not be used in new plugins.
+</Note>

@@ -1,0 +1,147 @@
+---
+title: "Lorebook"
+description: "Use lorebooks (world info) in Risuai to inject context-aware information into the AI's prompt based on keywords, triggers, and chat content."
+---
+
+A **lorebook** (also called *world info* or *memory book*) is a collection of text entries that are automatically injected into the AI's prompt when specific keywords appear in the conversation. Lorebooks let you keep detailed world-building notes, character background facts, and long-term story details without consuming permanent context space — entries only activate when they're relevant.
+
+## Why lorebooks are useful
+
+AI models have a fixed **context window** — a limit on how much text they can consider at once. Lorebooks solve two problems:
+
+1. **World-building at scale** — You can maintain hundreds of facts about your world, characters, and lore without cramming them all into the system prompt upfront.
+2. **Selective context injection** — Only the entries whose keywords appear in recent messages get injected, keeping the prompt lean while still providing relevant background when needed.
+
+<Tip>
+Lorebooks are the preferred way to give an AI character long-term knowledge about places, factions, history, and NPCs that would be too verbose to include in the character description.
+</Tip>
+
+## Types of lorebooks
+
+Risuai supports two scopes for lorebook entries:
+
+| Type | Scope |
+|------|-------|
+| **Character (global) lorebook** | Attached to a character. Active in every chat session for that character. |
+| **Chat (local) lorebook** | Attached to a specific chat session. Only active in that session. |
+
+A third source — **module lorebooks** — comes from imported `.risum` module files and is merged transparently alongside the character and chat lorebooks.
+
+## Creating and editing lorebook entries
+
+<Steps>
+  <Step title="Open the lorebook panel">
+    In the character editor, navigate to the **Lorebook** tab. For a session-specific lorebook, open the chat sidebar and select **Local Lorebook**.
+  </Step>
+  <Step title="Add a new entry">
+    Click **Add Entry**. A blank entry appears with fields for keys, content, and settings.
+  </Step>
+  <Step title="Set keywords">
+    Enter one or more comma-separated **keys** (trigger words). When any key appears in the scanned chat messages, the entry activates.
+  </Step>
+  <Step title="Write the content">
+    Fill in the **Content** field with the text to inject. This can be prose, structured notes, or instructions. Template variables like `{{char}}` and `{{user}}` are supported.
+  </Step>
+  <Step title="Configure insertion order">
+    Set an **Insertion Order** number (higher numbers are inserted first / have higher priority). Use this to control which entries appear when the token budget is limited.
+  </Step>
+  <Step title="Save">
+    Changes are saved automatically when you close the entry editor.
+  </Step>
+</Steps>
+
+## Entry activation: keywords and triggers
+
+Each lorebook entry has a flexible activation system controlled by its keys and optional directives embedded in the content using `@@` decorators.
+
+### Basic keyword matching
+
+- **Keys** — a comma-separated list of words or phrases. The entry activates if any key is found in the recent chat history (within the configured scan depth).
+- **Secondary keys** — when **Selective** mode is enabled, both the primary key **and** the secondary key must match for the entry to activate.
+- **Always Active** — forces the entry to inject on every turn regardless of keywords.
+- **Regex keys** — keys can be regular expressions (wrap in `/pattern/flags`).
+
+### Content decorators (`@@`)
+
+Advanced behavior is controlled by `@@` directives placed at the start of the content field:
+
+| Directive | Effect |
+|-----------|--------|
+| `@@depth <n>` | Inject the entry at depth `n` from the end of the chat history |
+| `@@reverse_depth <n>` | Inject at depth `n` from the beginning |
+| `@@role system\|user\|assistant` | Set the message role for this entry's injection |
+| `@@probability <n>` | Activate only `n`% of the time (0–100) |
+| `@@activate_only_after <n>` | Only activate after the chat has at least `n` messages |
+| `@@activate_only_every <n>` | Activate only on every nth message |
+| `@@additional_keys <key,...>` | Require an additional key to match (AND logic) |
+| `@@exclude_keys <key,...>` | Suppress activation if a key matches (NOT logic) |
+| `@@match_full_word` | Only match complete words, not substrings |
+| `@@keep_activate_after_match` | Once triggered, stay active permanently |
+| `@@dont_activate_after_match` | Once triggered, never activate again |
+| `@@priority <n>` | Set the token-budget priority independently of insertion order |
+
+<Note>
+`@@` directives are stripped from the injected content — they only affect activation logic and placement.
+</Note>
+
+### Recursive scanning
+
+When **recursive scanning** is enabled (the default), the content of an already-activated lorebook entry is also scanned for keywords. This means one entry can trigger another in a chain, allowing complex relational world info.
+
+Use `@@unrecursive` in an entry's content to opt it out of recursive triggering, or `@@recursive` to explicitly enable it on an entry that would otherwise inherit the global setting.
+
+## Lorebook placement in prompts
+
+Lorebook entries are inserted into the prompt according to their **position** setting:
+
+- **Default** — placed in the `lorebook` slot of the active prompt template (usually between the character description and the chat history)
+- **`@@depth <n>`** — inserted `n` messages from the bottom of the chat history, as an inline system message
+- **`@@position after_desc`** — placed after the character description block
+- **`@@position before_desc`** — placed before the character description block
+- **`@@position personality`** — merged into the personality section
+
+<Tip>
+For lore that functions as in-world narration or environment descriptions, use `@@depth 1` or `@@depth 2` to place it close to the AI's "focus" at the end of the context window.
+</Tip>
+
+## Token budget
+
+Lorebook injection respects a **token budget** — a cap on the total tokens that lorebook entries may consume. When the combined token cost of all active entries exceeds the budget, lower-priority entries are dropped.
+
+Configure the token budget and scan depth per character in the character's **Lore Settings** panel, or globally in **Settings → Lorebook**.
+
+| Setting | Description |
+|---------|-------------|
+| **Token Budget** | Maximum tokens all active lorebook entries may use |
+| **Scan Depth** | How many recent messages to scan for keyword matches |
+| **Recursive Scanning** | Whether activated entries are also scanned for more keywords |
+| **Full Word Matching** | Whether keys must match whole words (not substrings) |
+
+## Organizing entries with folders
+
+Lorebook entries can be grouped into **folders** for easier management. Click **Add Folder** to create a folder, then drag entries into it. Folders are cosmetic — they do not affect activation behavior.
+
+## Importing and exporting lorebooks
+
+Lorebooks can be exported as standalone JSON files and re-imported into any character or chat session.
+
+<Steps>
+  <Step title="Export a lorebook">
+    In the Lorebook panel, click **Export Lorebook**. A JSON file is downloaded containing all entries for the current scope.
+  </Step>
+  <Step title="Import a lorebook">
+    Click **Import Lorebook** and select a `.json` or `.lorebook` file. Risuai supports its own export format as well as the standard SillyTavern/CharacterAI world info format.
+  </Step>
+</Steps>
+
+## Using lorebooks for long-term memory
+
+For roleplay campaigns or extended stories, lorebooks are an effective manual memory system:
+
+- Create entries for important events with specific keyword triggers (character names, place names, item names)
+- Write entries that summarize backstory or previous events the AI should "remember"
+- Use `@@always_active` sparingly for information that is always relevant
+
+<Note>
+For fully automated long-term memory that summarizes chat history dynamically, see the [Memory](/features/memory) page. Lorebooks and automated memory systems complement each other well.
+</Note>

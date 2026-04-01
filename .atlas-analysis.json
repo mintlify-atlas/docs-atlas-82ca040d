@@ -1,0 +1,119 @@
+{
+  "projectType": "saas",
+  "projectName": "Risuai",
+  "projectDescription": "A cross-platform AI chatting and roleplay application supporting multiple LLM providers with rich features like character cards, group chats, lorebooks, plugins, and advanced memory systems.",
+  "theme": "almond",
+  "primaryColor": "#4786b5",
+  "lightColor": "#98bcd4",
+  "darkColor": "#ffffff",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/characters",
+              "features/chat",
+              "features/lorebook",
+              "features/prompting",
+              "features/memory"
+            ]
+          },
+          {
+            "group": "Customization",
+            "pages": [
+              "customization/themes",
+              "customization/regex-scripts",
+              "customization/assets",
+              "customization/tts"
+            ]
+          },
+          {
+            "group": "Integrations & Deployment",
+            "pages": [
+              "integrations/ai-providers",
+              "integrations/mcp",
+              "integrations/translators",
+              "integrations/self-hosting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Plugin Development",
+        "groups": [
+          {
+            "group": "Plugin Basics",
+            "pages": [
+              "plugins/overview",
+              "plugins/plugin-structure",
+              "plugins/getting-started"
+            ]
+          },
+          {
+            "group": "Plugin API Reference",
+            "pages": [
+              "plugins/api-reference",
+              "plugins/storage",
+              "plugins/ui",
+              "plugins/advanced-features",
+              "plugins/migration-guide"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multiple AI provider support (OpenAI, Claude, Gemini, DeepInfra, OpenRouter, Ollama, and more)",
+    "Character cards with emotion images and customizable personas",
+    "Group chats with multiple AI characters simultaneously",
+    "Lorebook / world info system for persistent context and world building",
+    "Advanced long-term memory systems (HypaMemoryV2/V3, SupaMemory, HanuraiMemory)",
+    "Plugin system (API v3.0) with sandboxed iframe execution and custom AI providers",
+    "Regex scripting for output modification and custom GUI creation",
+    "Multi-language translation support for input and output",
+    "Text-to-speech (TTS) integration",
+    "Additional assets: images, audio, and video embeds in chat",
+    "MCP (Model Context Protocol) client support",
+    "Cross-platform: web, desktop (Tauri/Windows/macOS/Linux), and Docker",
+    "Customizable themes (Classic, WaifuLike, WaifuCut) and color schemes",
+    "Powerful prompting with conditional logic and variables"
+  ],
+  "publicApiSurface": [
+    "Risuai.getCharacter() / setCharacter()",
+    "Risuai.getDatabase() / setDatabase() / setDatabaseLite()",
+    "Risuai.getArgument() / setArgument()",
+    "Risuai.pluginStorage.getItem() / setItem() / removeItem() / clear()",
+    "Risuai.safeLocalStorage.getItem() / setItem()",
+    "Risuai.getLocalPluginStorage()",
+    "Risuai.getRootDocument()",
+    "Risuai.showContainer() / hideContainer()",
+    "Risuai.registerSetting()",
+    "Risuai.registerButton() / unregisterUIPart()",
+    "Risuai.addRisuScriptHandler() / removeRisuScriptHandler()",
+    "Risuai.addRisuReplacer() / removeRisuReplacer()",
+    "Risuai.addProvider()",
+    "Risuai.registerMCP() / unregisterMCP()",
+    "Risuai.registerBodyIntercepter() / unregisterBodyIntercepter()",
+    "Risuai.nativeFetch()",
+    "Risuai.createMutationObserver()",
+    "Risuai.changeColorScheme() / getColorScheme() / setColorScheme()",
+    "Risuai.changeTextTheme() / getTextTheme() / setCustomTextTheme()",
+    "Risuai.requestPluginPermission()",
+    "Risuai.getFetchLogs()",
+    "Risuai.getRuntimeInfo()",
+    "Risuai.onUnload()",
+    "Risuai.loadPlugins()"
+  ]
+}

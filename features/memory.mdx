@@ -1,0 +1,207 @@
+---
+title: "Memory"
+description: "Long-term memory systems in Risuai — HypaMemoryV2, HypaMemoryV3, SupaMemory, and HanuraiMemory — and how to configure them."
+---
+
+AI language models can only process a fixed amount of text at a time — the **context window**. In long roleplay or chat sessions, older messages eventually exceed this limit and must be dropped. Risuai's memory systems solve this by automatically summarizing or retrieving past conversation content and injecting a compact representation back into the prompt.
+
+## Why long-term memory matters
+
+Without memory, an AI character will forget events from earlier in the conversation the moment they scroll out of the context window. This breaks immersion in ongoing stories and makes the AI seem inconsistent. Memory systems bridge this gap by:
+
+- **Compressing** old messages into shorter summaries
+- **Retrieving** relevant past events based on semantic similarity to the current conversation
+- **Injecting** the retrieved memory as a system message near the top of the prompt
+
+## Available memory systems
+
+Risuai includes four distinct memory backends, each with different trade-offs.
+
+<CardGroup cols={2}>
+  <Card title="HypaMemoryV2" icon="brain">
+    Summarization-based memory with chunk retrieval. Groups old messages into summarized chunks and uses vector similarity to surface relevant chunks in context.
+  </Card>
+  <Card title="HypaMemoryV3" icon="sparkles">
+    Advanced summarization with configurable selection strategies. Supports important/recent/similar/random summary selection, parallel summarization, and similarity correction.
+  </Card>
+  <Card title="SupaMemory" icon="database">
+    The original rolling summarizer. Summarizes chat history progressively using an external OpenAI-compatible model or the configured sub-model.
+  </Card>
+  <Card title="HanuraiMemory" icon="magnifying-glass">
+    Retrieval-only (no summarization). Uses vector similarity to pull the most relevant past messages directly into the prompt without generating summaries.
+  </Card>
+</CardGroup>
+
+---
+
+## HypaMemoryV2
+
+HypaMemoryV2 is a **chunk-based summarization** system. It groups old messages into batches, summarizes each batch, and stores the resulting summaries as *main chunks*. Each main chunk is also split into smaller *sub-chunks* for fine-grained retrieval.
+
+**How it works:**
+
+1. When the current token count exceeds the context limit, HypaV2 selects a batch of the oldest unsummarized messages.
+2. It sends those messages to the summarization model with the configured summarization prompt.
+3. The resulting summary is stored as a new main chunk.
+4. On each turn, HypaV2 builds a memory prompt from:
+   - The most recent main chunks (chronological summary)
+   - The highest-scoring sub-chunks found by similarity search against the last few messages
+5. The memory prompt is injected as a system message at the start of the context, replacing the summarized messages.
+
+**Key settings:**
+
+| Setting | Description |
+|---------|-------------|
+| **Allocated Tokens** | Token budget reserved for memory content |
+| **Chunk Size** | Target token size for each summarization batch |
+| **Hypa Model** | Embedding model used for similarity search |
+| **Summarization Model** | Model used to generate summaries (sub-model or external OpenAI key) |
+
+<Note>
+HypaMemoryV2 requires an embedding model for similarity search. It supports local models (via WebLLM or ONNX) as well as external OpenAI-compatible embedding endpoints.
+</Note>
+
+---
+
+## HypaMemoryV3
+
+HypaMemoryV3 is an evolution of V2 with more sophisticated memory selection and parallel processing. It maintains a flat list of **summaries**, each covering a set of chat messages, and selects which summaries to inject using multiple strategies.
+
+**Selection strategies:**
+
+| Strategy | Description |
+|----------|-------------|
+| **Important** | Summaries manually flagged as important are always included first |
+| **Recent** | The most recent summaries (by chronological order) are prioritized |
+| **Similar** | Summaries semantically similar to the recent chat are retrieved via vector search |
+| **Random** | Remaining token budget is filled with randomly selected summaries |
+
+The ratio of recent vs. similar vs. random is fully configurable via **HypaV3 presets**.
+
+**Additional V3 features:**
+
+- **Parallel summarization** — multiple chat batches can be summarized concurrently, with configurable rate limits
+- **Similarity correction** — optionally summarizes recent chat before using it as a search query, improving retrieval quality
+- **Re-summarization** — supports a separate prompt for regenerating/updating existing summaries
+- **Orphan preservation** — optionally keeps summaries whose source messages have been deleted from the chat
+- **HypaV3 modal** — a dedicated UI panel for viewing, flagging, and managing individual summaries
+
+**Key settings (via HypaV3 Preset):**
+
+| Setting | Description |
+|---------|-------------|
+| **Memory Tokens Ratio** | Fraction of the context window reserved for memory |
+| **Extra Summarization Ratio** | How aggressively to summarize beyond the minimum needed |
+| **Max Chats Per Summary** | Maximum messages included in a single summarization batch |
+| **Recent Memory Ratio** | Fraction of memory tokens allocated to recent summaries |
+| **Similar Memory Ratio** | Fraction allocated to similarity-matched summaries |
+| **Query Chat Count** | Number of recent messages used as similarity search queries |
+| **Summarization RPM / Concurrency** | Rate limits for parallel summarization requests |
+
+<Tip>
+If you are using a sub-model (the same model powering your chat), set **Summarization Max Concurrent** to 1 to avoid overwhelming the model with parallel requests.
+</Tip>
+
+---
+
+## SupaMemory
+
+SupaMemory is Risuai's original memory system. It uses a **rolling summarization** approach: as the conversation grows, chunks of old messages are progressively summarized and replaced by shorter summaries in the context.
+
+**How it works:**
+
+1. When token usage exceeds the limit, SupaMemory picks the oldest messages up to a configurable chunk size.
+2. It summarizes that chunk using the configured model and summarization prompt.
+3. If the existing summary block grows too long, the summary itself is re-summarized.
+4. The current summary is prepended to the prompt as a system message.
+
+**Supported summarization backends:**
+
+- **Sub-model** — uses the same model and API endpoint as your main chat (configure a custom prompt using `{{slot}}` for the chat content)
+- **OpenAI Completions API** — uses `gpt-3.5-turbo-instruct`, `text-curie-001`, or `text-davinci-003` with a separate API key
+- **DistilBART** — a local summarizer model running in the browser via ONNX/Transformers.js (no API key required)
+
+**Key settings:**
+
+| Setting | Description |
+|---------|-------------|
+| **Memory Prompt** | The instruction sent to the summarizer alongside the chat content |
+| **Max Chunk Size** | Maximum tokens per summarization batch |
+| **Supa Model Type** | Which summarization backend to use |
+| **Supa Memory Key** | API key for the external OpenAI completions endpoint (if used) |
+
+<Warning>
+SupaMemory stores a single rolling summary. Very long sessions may result in information loss as the summary is repeatedly re-compressed. For long-term campaigns, consider HypaMemoryV2 or V3 instead.
+</Warning>
+
+---
+
+## HanuraiMemory
+
+HanuraiMemory is a **retrieval-only** system — it does not summarize anything. Instead, it uses vector embeddings to find the past messages most semantically similar to the current conversation and injects them directly.
+
+**How it works:**
+
+1. All past messages are indexed as embeddings.
+2. The last few messages (configurable via `maxRecentChatQuery`) are used as search queries.
+3. The most similar past messages (excluding those already in the active context window) are scored and ranked.
+4. Top-scoring messages are injected as a system message, filling the configured token budget.
+
+**Key settings:**
+
+| Setting | Description |
+|---------|-------------|
+| **Hanurai Tokens** | Token budget for injected retrieved messages |
+| **Hanurai Split** | Split messages by double newline before indexing for finer-grained retrieval |
+
+<Note>
+HanuraiMemory works best when conversations contain many self-contained paragraphs or scenes. It may underperform in highly continuous or context-dependent narratives.
+</Note>
+
+---
+
+## Enabling and configuring memory
+
+<Steps>
+  <Step title="Open bot settings">
+    Go to **Settings → Bot Settings** and select or create a preset.
+  </Step>
+  <Step title="Select a memory system">
+    In the preset, find the **Memory** section and choose one of: **HypaMemoryV2**, **HypaMemoryV3**, **SupaMemory**, **HanuraiMemory**, or **None**.
+  </Step>
+  <Step title="Configure the summarization model">
+    For summarization-based systems (HypaV2, HypaV3, SupaMemory), set the summarization model to either **Sub Model** (same as your chat model) or configure an external API key and model type.
+  </Step>
+  <Step title="Set token budgets">
+    Adjust the allocated token budget to control how much of the context window is reserved for memory content. Higher values preserve more history but reduce space for new messages.
+  </Step>
+  <Step title="Write a summarization prompt (optional)">
+    Customize the **Memory Prompt** (SupaMemory) or **Summarization Prompt** (HypaV3) to guide how the AI summarizes. The default is a generic "summarize the roleplay" instruction.
+  </Step>
+  <Step title="Test with a long chat">
+    Start or continue a long conversation. When the context fills up, the memory system will automatically activate. You can verify it is working by checking the token counter or looking for a `Past Events Summary` block in the prompt preview.
+  </Step>
+</Steps>
+
+## Context window management
+
+Even without a dedicated memory system, Risuai provides controls for managing context size:
+
+- **Max Context Tokens** — set the maximum tokens the prompt may use (must be ≤ the model's actual limit)
+- **Max Response Tokens** — reserve tokens for the AI's response generation
+- **Prompt template ordering** — place less critical blocks earlier so they are dropped first when context is tight
+
+<Accordion title="What happens when the context is full without a memory system?">
+Without a memory system enabled, Risuai simply drops the oldest messages from the chat history when the context limit is reached. The most recent messages are always preserved, but earlier conversation content is lost permanently for that generation.
+</Accordion>
+
+<Accordion title="Can I use lorebooks alongside memory systems?">
+Yes. Lorebook entries and memory system output are independent. Lorebook entries are injected based on keyword activation, while memory system output is injected as a chronological or similarity-ranked summary. Both can be active simultaneously, and both consume tokens from the context budget.
+</Accordion>
+
+<Accordion title="Which memory system should I use?">
+- For a quick setup with minimal configuration: **SupaMemory** with Sub Model
+- For best long-term recall and controllability: **HypaMemoryV3**
+- For no-summarization retrieval (fast, no API calls): **HanuraiMemory**
+- For a balanced middle ground: **HypaMemoryV2**
+</Accordion>

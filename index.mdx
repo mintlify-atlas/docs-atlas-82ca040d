@@ -1,97 +1,68 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Welcome to Risuai"
+description: "Make your own story. A cross-platform AI chatting and roleplay application with powerful features for immersive AI interactions."
 ---
 
-## Setting up
+Risuai (Risu for short) is a user-friendly AI chatting and roleplay platform that lets you create rich, interactive stories with AI characters. Connect to your preferred LLM provider, build detailed character personas, and enjoy immersive conversations — on the web, desktop, or self-hosted.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get Started" icon="rocket" href="/installation">
+    Install Risuai and have your first AI conversation in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    From zero to your first character chat in a few steps.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="AI Providers" icon="microchip" href="/integrations/ai-providers">
+    Connect OpenAI, Claude, Gemini, Ollama, and more.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Plugin Development" icon="puzzle-piece" href="/plugins/overview">
+    Extend Risuai with custom plugins using the API v3.0.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you can do with Risuai
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Character Cards" icon="user" href="/features/characters">
+    Create detailed AI personas with emotion images, descriptions, and custom attributes.
+  </Card>
+  <Card title="Group Chats" icon="users" href="/features/chat">
+    Run multiple AI characters in the same conversation simultaneously.
+  </Card>
+  <Card title="Lorebook" icon="book" href="/features/lorebook">
+    Build world info and memory books to give your characters persistent context.
+  </Card>
+  <Card title="Advanced Prompting" icon="wand-magic-sparkles" href="/features/prompting">
+    Control prompt order, use variables, conditionals, and impersonation.
+  </Card>
+  <Card title="Long-term Memory" icon="brain" href="/features/memory">
+    Keep conversations coherent across thousands of messages with memory compression.
+  </Card>
+  <Card title="Themes & Customization" icon="palette" href="/customization/themes">
+    Choose from built-in themes or create your own color scheme and CSS.
+  </Card>
+  <Card title="Regex Scripts" icon="code" href="/customization/regex-scripts">
+    Transform model output with regex to build custom UI elements.
+  </Card>
+  <Card title="MCP Support" icon="network-wired" href="/integrations/mcp">
+    Connect AI to external tools via the Model Context Protocol.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Supported platforms
 
-## Need inspiration?
+<CardGroup cols={3}>
+  <Card title="Web App" icon="globe" href="https://risuai.net">
+    Use Risuai directly in your browser — no installation required.
+  </Card>
+  <Card title="Desktop App" icon="desktop" href="/installation">
+    Native desktop app for Windows, macOS, and Linux via Tauri.
+  </Card>
+  <Card title="Self-Hosted" icon="server" href="/integrations/self-hosting">
+    Run your own instance with Docker or Node.js.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  The easiest way to get started is the [Risuai web app](https://risuai.net) — no installation needed. Connect your AI provider API key and start chatting immediately.
+</Note>

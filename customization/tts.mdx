@@ -1,0 +1,174 @@
+---
+title: "Text-to-speech"
+description: "Configure TTS in Risuai to have character responses read aloud using browser voices, ElevenLabs, VOICEVOX, OpenAI, NovelAI, and more."
+---
+
+Text-to-speech (TTS) converts a character's text responses into audio output. Risuai supports several TTS providers, each with different voice options and setup requirements. TTS is configured per character, so you can give each character a distinct voice.
+
+---
+
+## Enabling TTS
+
+TTS is set on a per-character basis in the character's edit view.
+
+<Steps>
+  <Step title="Open character edit">
+    Select a character and open the edit view.
+  </Step>
+  <Step title="Find the TTS section">
+    Scroll to the **TTS** section in the character settings.
+  </Step>
+  <Step title="Select a TTS mode">
+    Choose a provider from the **TTS Mode** dropdown. See below for the available options.
+  </Step>
+  <Step title="Configure the voice">
+    Each provider has its own voice selector or input. Fill in the required fields.
+  </Step>
+</Steps>
+
+### Auto-speech
+
+Enable **TTS Auto Speech** in **Settings → Bot → Others** to have responses automatically read aloud as soon as they finish generating, without requiring a manual trigger.
+
+---
+
+## Providers
+
+<Tabs>
+  <Tab title="Web Speech">
+    Uses the browser's built-in Web Speech API. No API key needed.
+
+    **Setup:**
+    - Set TTS Mode to **webspeech**
+    - Choose a voice from the **TTS Speech** dropdown, which lists all voices installed on your device
+
+    Available voices depend on your operating system and browser. This is the simplest option to get started.
+
+    <Note>
+    Voice availability varies significantly across platforms. Mobile devices and desktop systems typically have different voice sets.
+    </Note>
+  </Tab>
+  <Tab title="ElevenLabs">
+    High-quality neural voices from the ElevenLabs API.
+
+    **Setup:**
+    1. Add your ElevenLabs API key in **Settings → Bot → ElevenLabs API Key**
+    2. Set TTS Mode to **elevenlab**
+    3. Enter the **Voice ID** from your ElevenLabs account in the **TTS Speech** field
+
+    Uses the `eleven_multilingual_v2` model. You can retrieve available voices from your ElevenLabs dashboard.
+  </Tab>
+  <Tab title="VOICEVOX">
+    A locally-hosted Japanese TTS engine. Requires running a VOICEVOX server.
+
+    **Setup:**
+    1. Install and run [VOICEVOX](https://voicevox.hiroshiba.jp/) locally
+    2. Set the VOICEVOX URL in **Settings → Bot → VOICEVOX URL** (default: `http://127.0.0.1:50021`)
+    3. Set TTS Mode to **VOICEVOX**
+    4. Select a speaker ID in the TTS settings
+
+    **Voice parameters** (configurable per character):
+
+    | Parameter | Description |
+    |---|---|
+    | Speed Scale | Playback speed |
+    | Pitch Scale | Voice pitch |
+    | Volume Scale | Output volume |
+    | Intonation Scale | Expressiveness of the intonation |
+
+    Input text is automatically translated to Japanese before being sent to VOICEVOX.
+  </Tab>
+  <Tab title="OpenAI TTS">
+    Uses the OpenAI TTS API (`tts-1` model).
+
+    **Setup:**
+    1. Ensure your OpenAI API key is set in **Settings → Bot**
+    2. Set TTS Mode to **openai**
+    3. Select one of the available voices from the **OAI Voice** field
+
+    **Available voices:** `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`
+  </Tab>
+  <Tab title="NovelAI">
+    Uses the NovelAI voice synthesis API.
+
+    **Setup:**
+    1. Set your NovelAI API key in **Settings → Bot → NovelAI API Key**
+    2. Set TTS Mode to **novelai**
+    3. Configure voice and version in the NovelAI TTS config
+
+    **Available voices:**
+
+    | Gender | Voices |
+    |---|---|
+    | Female | Aini, Orea, Claea, Lim, Aurae, Naia |
+    | Male | Aulon, Elei, Ogma, Raid, Pega, Lam |
+    | Unisex | Anananan |
+  </Tab>
+  <Tab title="Hugging Face">
+    Run any TTS model hosted on the Hugging Face Inference API.
+
+    **Setup:**
+    1. Add your Hugging Face API key in **Settings → Bot → Hugging Face API Key**
+    2. Set TTS Mode to **huggingface**
+    3. Enter the model identifier (e.g. `facebook/mms-tts-eng`) in the HF TTS config
+    4. Set the language code to match the model
+
+    If the language is not `en`, input text is automatically translated before synthesis.
+  </Tab>
+  <Tab title="GPT-SoVITS">
+    Voice cloning using a locally-hosted GPT-SoVITS server.
+
+    **Setup:**
+    1. Run a GPT-SoVITS server locally
+    2. Set TTS Mode to **gptsovits**
+    3. Configure the server URL, reference audio file, language, and other parameters in the GPT-SoVITS config block
+
+    **Key options:**
+
+    | Option | Description |
+    |---|---|
+    | Reference audio | An uploaded audio sample used as the voice reference |
+    | Text language | Language of the input text |
+    | Prompt language | Language of the reference audio |
+    | Use prompt | Whether to pass a text prompt alongside the reference audio |
+    | Speed factor | Playback speed multiplier |
+    | Volume | Output volume (0.0–1.0+) |
+    | Text split method | How long texts are split before synthesis |
+    | Use auto path | Automatically fetch the audio path from the server |
+  </Tab>
+  <Tab title="Fish Speech">
+    Uses the [Fish Audio](https://fish.audio) API for voice synthesis.
+
+    **Setup:**
+    1. Add your Fish Speech API key in **Settings → Bot → Fish Speech API Key**
+    2. Set TTS Mode to **fishspeech**
+    3. Select a model from the Fish Speech model library in the character's TTS config
+
+    Audio is delivered as MP3 at 192 kbps.
+  </Tab>
+  <Tab title="VITS (local)">
+    Run a local VITS ONNX model directly in the browser via Transformers.js.
+
+    **Setup:**
+    1. Set TTS Mode to **vits**
+    2. Provide the ONNX model files in the character's VITS config
+
+    This runs entirely on-device with no API calls.
+  </Tab>
+</Tabs>
+
+---
+
+## Voice options
+
+### Read only quoted speech
+
+Enable **TTS Read Only Quoted** on a character to have TTS only speak text inside quotation marks (`"..."` or `「...」`). Action text and narration are skipped.
+
+This is useful for characters whose responses mix dialogue and action descriptions — only the spoken lines will be read aloud.
+
+---
+
+## Stopping playback
+
+Audio playback can be stopped at any time. The current audio source is tracked globally, so starting a new TTS request automatically replaces the previous one.

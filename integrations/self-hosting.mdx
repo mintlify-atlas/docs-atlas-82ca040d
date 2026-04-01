@@ -1,0 +1,225 @@
+---
+title: "Self-Hosting"
+description: "Run Risuai on your own server using Docker or Node.js for full control over your data and availability."
+---
+
+## Why self-host?
+
+The official [risuai.net](https://risuai.net) web app is the easiest way to get started, but self-hosting gives you:
+
+- **Privacy** — your save data and API keys are stored on your own server, not a shared cloud.
+- **Availability** — your instance is always up, independent of upstream service status.
+- **Custom domain** — serve Risuai under your own URL with your own TLS certificate.
+- **Access control** — restrict access to your household, team, or VPN.
+
+Risuai's self-hosted builds include a small proxy server that handles CORS requests on behalf of the browser, enabling API calls to providers that would otherwise be blocked.
+
+---
+
+## Docker deployment (recommended)
+
+Docker is the simplest and most reliable way to self-host Risuai. The official image is published to GitHub Container Registry at `ghcr.io/kwaroran/risuai:latest`.
+
+<Steps>
+  <Step title="Install Docker">
+    Install [Docker Engine](https://docs.docker.com/engine/install/) and the Docker Compose plugin on your server if you haven't already.
+  </Step>
+  <Step title="Run with Docker Compose">
+    Execute the one-liner below. It downloads the Compose file from the repository and starts Risuai in the background:
+
+    ```bash
+    curl -L https://raw.githubusercontent.com/kwaroran/Risuai/refs/heads/main/docker-compose.yml | docker compose -f - up -d
+    ```
+  </Step>
+  <Step title="Open Risuai">
+    Navigate to `http://localhost:6001` in your browser (or replace `localhost` with your server's IP address or hostname).
+  </Step>
+</Steps>
+
+### Docker Compose file
+
+If you prefer to manage the file yourself, save the following as `docker-compose.yml`:
+
+```yaml
+name: risuai
+
+services:
+  risuai:
+    container_name: risuai
+    image: ghcr.io/kwaroran/risuai:latest
+    restart: always
+    ports:
+      - 6001:6001
+    volumes:
+      - risuai-save:/app/save
+
+volumes:
+  risuai-save:
+```
+
+Then run:
+
+```bash
+docker compose up -d
+```
+
+### Port
+
+Risuai listens on **port 6001** inside the container. The `ports` mapping above exposes it on the same port on the host. To use a different host port (e.g. 8080), change `6001:6001` to `8080:6001`.
+
+### Data persistence
+
+Save data is stored in the named Docker volume `risuai-save`, mounted at `/app/save` inside the container. This volume persists across container restarts and updates. To back up your data, inspect the volume path with:
+
+```bash
+docker volume inspect risuai_risuai-save
+```
+
+---
+
+## Node.js server deployment
+
+If you prefer to run Risuai without Docker, you can use the included Node.js server directly.
+
+<Warning>
+  The Node.js server may be deprecated in a future version in favour of the Hono server. Docker is the recommended deployment method.
+</Warning>
+
+### Requirements
+
+- Node.js 20 or later
+- pnpm (install with `npm install -g pnpm`)
+
+### Steps
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/kwaroran/Risuai.git
+    cd Risuai
+    ```
+  </Step>
+  <Step title="Install dependencies and build">
+    ```bash
+    pnpm install
+    pnpm buildsite
+    ```
+    This compiles the frontend into the `dist/` directory.
+  </Step>
+  <Step title="Start the server">
+    <CodeGroup>
+      ```bash Linux / macOS
+      bash server.sh
+      ```
+
+      ```batch Windows
+      server.bat
+      ```
+
+      ```bash pnpm script
+      pnpm runserver
+      ```
+    </CodeGroup>
+  </Step>
+  <Step title="Open Risuai">
+    Navigate to `http://localhost:6001` in your browser.
+  </Step>
+</Steps>
+
+---
+
+## Hono server (future)
+
+A [Hono](https://hono.dev/)-based server is under development as a replacement for the Node.js server. Unlike the Node.js server, the Hono server is designed to run in multiple environments including Node.js, Deno, and serverless platforms such as Cloudflare Workers and Vercel Edge Functions.
+
+<Warning>
+  The Hono server is currently experimental and may not be fully functional. Use the Node.js server or Docker unless you know what you are doing.
+</Warning>
+
+To build the Hono server:
+
+```bash
+pnpm hono:build
+```
+
+---
+
+## Reverse proxy setup
+
+In production, you should place a reverse proxy in front of Risuai to handle TLS termination and optionally add authentication.
+
+<Tabs>
+  <Tab title="Nginx">
+    ```nginx
+    server {
+        listen 80;
+        server_name risuai.example.com;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name risuai.example.com;
+
+        ssl_certificate     /etc/letsencrypt/live/risuai.example.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/risuai.example.com/privkey.pem;
+
+        location / {
+            proxy_pass         http://127.0.0.1:6001;
+            proxy_http_version 1.1;
+            proxy_set_header   Upgrade $http_upgrade;
+            proxy_set_header   Connection "upgrade";
+            proxy_set_header   Host $host;
+            proxy_set_header   X-Real-IP $remote_addr;
+        }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Caddy">
+    ```caddy
+    risuai.example.com {
+        reverse_proxy localhost:6001
+    }
+    ```
+
+    Caddy automatically provisions and renews TLS certificates via Let's Encrypt. No additional configuration is required for HTTPS.
+  </Tab>
+</Tabs>
+
+<Tip>
+  Use [Certbot](https://certbot.eff.org/) with Nginx or the built-in ACME support in Caddy to obtain free TLS certificates from Let's Encrypt.
+</Tip>
+
+---
+
+## Keeping Risuai updated
+
+<Tabs>
+  <Tab title="Docker">
+    Pull the latest image and recreate the container:
+
+    ```bash
+    docker compose pull
+    docker compose up -d
+    ```
+
+    Your save data in the named volume is not affected by updates.
+  </Tab>
+
+  <Tab title="Node.js">
+    Pull the latest code, reinstall dependencies, and rebuild:
+
+    ```bash
+    git pull
+    pnpm install
+    pnpm buildsite
+    ```
+
+    Then restart the server.
+  </Tab>
+</Tabs>
+
+<Note>
+  Check the [GitHub Releases page](https://github.com/kwaroran/Risuai/releases) or the [Discord server](https://discord.gg/JzP8tB9ZK8) for announcements about breaking changes before updating.
+</Note>

@@ -1,0 +1,166 @@
+---
+title: "Prompting"
+description: "How Risuai assembles prompts to send to AI — prompt ordering, template variables, conditional logic, impersonation, and the prompt editor."
+---
+
+Every time you send a message in Risuai, the application assembles a structured prompt from multiple sources — character data, persona, lorebook, chat history, and custom instructions — before sending it to the AI provider. This page explains how that assembly works and how to customize it.
+
+## How Risuai builds a prompt
+
+The prompt sent to the AI is not a single block of text; it is an ordered sequence of **messages** (system, user, and assistant roles), each contributing different information. The full construction pipeline is:
+
+1. The active **prompt template** defines which blocks appear and in what order
+2. Each block is filled with its content (character description, persona, lorebook entries, chat history, etc.)
+3. **Template variables** like `{{char}}` and `{{user}}` are resolved throughout all text fields
+4. **Scripts and regex** post-process the assembled messages
+5. The final structured prompt is sent to the selected AI provider
+
+## Prompt template blocks
+
+The prompt template is composed of named blocks called **prompt items**. Each item has a type:
+
+| Type | Description |
+|------|-------------|
+| `plain` | A static text block with a configurable role (system / user / bot) |
+| `description` | The character's description field |
+| `persona` | The user's persona description |
+| `lorebook` | Injected lorebook entries (activated by keywords) |
+| `chat` | A slice of the chat history messages |
+| `authornote` | The author note — a per-session temporary instruction |
+| `memory` | Output from the active memory system (HypaMemory, SupaMemory, etc.) |
+| `postEverything` | Content placed after all other blocks (used for assistant prefill) |
+| `jailbreak` | A special plain block for content policy bypass prompts |
+| `chatML` | Raw ChatML-formatted text |
+| `cache` | A cache breakpoint for prompt caching (Anthropic, etc.) |
+
+<Note>
+The `description`, `persona`, `lorebook`, and `memory` blocks each have an optional **inner format** field that wraps the content in a template string (e.g. `[Character info: {{slot}}]`). The `{{slot}}` variable is replaced by the block's actual content.
+</Note>
+
+## Prompt ordering
+
+The order of blocks in the prompt template directly controls what context the AI sees and in what sequence. Risuai lets you reorder, add, and remove prompt items through the **Prompt Editor** UI in bot settings (presets).
+
+A common default order is:
+
+1. Main system prompt (`plain`, type2: `main`)
+2. Character description (`description`)
+3. User persona (`persona`)
+4. Lorebook entries (`lorebook`)
+5. Chat history (`chat`)
+6. Author note (`authornote`)
+7. Global note / post-history instructions (`plain`, type2: `globalNote`)
+
+<Tip>
+Move the `lorebook` block closer to the bottom of the context (nearer to the `chat` block) to give lorebook content stronger recency weighting in transformer models.
+</Tip>
+
+## Template variables
+
+Text in character fields, persona descriptions, lorebook entries, and plain prompt blocks can include **template variables** that are replaced at prompt-build time.
+
+### Standard variables
+
+| Variable | Replaced with |
+|----------|---------------|
+| `{{user}}` | The user's persona name |
+| `{{char}}` | The character's name |
+| `{{time}}` | The current time |
+| `{{date}}` | The current date |
+| `{{slot}}` | Used inside inner format strings — replaced with block content |
+
+### Conditional expressions
+
+Risuai supports simple conditional logic using `{{#if}}` / `{{/if}}` blocks:
+
+```
+{{#if {{prefill_supported}}}}{{assistant_prefill}}{{/if}}
+```
+
+This syntax is used in assistant prefill prompts to only include the prefill text when the connected model supports it.
+
+### Chat variables
+
+Variables can also be set and read dynamically during a chat session using the scripting system. These are accessed with `{{getvar::variableName}}` and set with trigger scripts or regex scripts.
+
+### Comments
+
+Use `{{// comment text}}` to add inline comments in prompt text. Comments are stripped before the prompt is sent.
+
+## The prompt editor UI
+
+The prompt editor is accessed through **Settings → Bot Settings → Prompt Template** (within any preset). It displays the current list of prompt items and lets you:
+
+- **Drag** items to reorder them
+- **Click** an item to expand and edit its text or configuration
+- **Add** new items using the type selector at the bottom
+- **Delete** items with the trash icon
+
+<Steps>
+  <Step title="Open a preset">
+    Go to **Settings → Bot Settings** and select an existing preset, or create a new one.
+  </Step>
+  <Step title="Navigate to Prompt Template">
+    Click the **Prompt Template** tab within the preset editor.
+  </Step>
+  <Step title="Reorder blocks">
+    Drag the handle on the left of each block to reorder them. Changes take effect immediately for the next message you send.
+  </Step>
+  <Step title="Edit a block">
+    Click any block to expand it. For `plain` blocks, you can edit the text content and change the role (system / user / bot).
+  </Step>
+  <Step title="Add a block">
+    Use the **Add Item** button at the bottom of the list. Choose a type from the dropdown.
+  </Step>
+</Steps>
+
+## Chat history range
+
+The `chat` block has two parameters — `rangeStart` and `rangeEnd` — that control which portion of the message history is included:
+
+- `rangeStart: 0`, `rangeEnd: 'end'` — includes the full history (most common)
+- `rangeStart: 0`, `rangeEnd: 20` — includes only the first 20 messages
+- Multiple `chat` blocks with different ranges can be used to split history across the prompt
+
+## Impersonation
+
+Impersonation lets the AI generate a message **as if it were you** — producing a response in the user's voice rather than the character's. This is useful for collaborative writing or when you want the AI to suggest what your character might say next.
+
+Trigger impersonation with the **Impersonate** button in the chat toolbar. The AI responds as the user persona, using the same context as a normal generation.
+
+## Importing presets from other tools
+
+Risuai can import prompt presets from SillyTavern:
+
+<Steps>
+  <Step title="Export from SillyTavern">
+    In SillyTavern, export your instruct template (`.json`) and optionally a context template and sampler parameters.
+  </Step>
+  <Step title="Import in Risuai">
+    Go to **Settings → Bot Settings → Import Preset** and select the JSON file(s). Risuai detects the file type automatically (`STCHAT`, `STINST`, `PARAMETERS`, `STCONTEXT`) and converts the format.
+  </Step>
+  <Step title="Review the converted preset">
+    The converted preset appears in your preset list. Review the prompt template blocks to ensure the conversion looks correct before using it.
+  </Step>
+</Steps>
+
+<Note>
+SillyTavern `STCHAT` format imports retain the full prompt order from the original. `STINST` format is converted into a Jinja template for instruct-mode models.
+</Note>
+
+## Author note
+
+The **author note** is a special per-session instruction that you can write during a chat. It is injected near the bottom of the context (by default after the chat history), giving it strong influence over the AI's immediate next response.
+
+Use it for:
+- Temporary style instructions ("Write shorter responses")
+- Scene-setting nudges ("We are now at the tavern")
+- Plot beats you want to steer toward
+
+The author note is not permanent — it is scoped to the current chat session and can be cleared at any time from the chat toolbar.
+
+## Depth prompt
+
+Each character supports a **depth prompt** — a static injection placed at a specific depth within the chat history (measured in messages from the end). Unlike lorebook entries, the depth prompt is always active and does not require keyword matching.
+
+Configure the depth and text of the depth prompt in the character editor under **Advanced Settings**.

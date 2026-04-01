@@ -1,0 +1,166 @@
+---
+title: "Regex scripts"
+description: "Use regex scripts to transform model input and output — reformat text, inject hidden instructions, or build custom GUI elements."
+---
+
+Regex scripts let you apply find-and-replace rules to text at different points in the chat pipeline. Each rule is a regular expression pattern paired with a replacement string. You can use them for anything from cosmetic formatting to injecting hidden instructions into the model's context.
+
+## How they work
+
+When a message passes through a pipeline stage, Risuai runs all active regex scripts whose **modification type** matches that stage. The `IN` field is a JavaScript regular expression pattern; the `OUT` field is the replacement string.
+
+<Note>
+Regex scripts use standard JavaScript regular expression syntax. The replacement string supports capture group references like `$1`, `$2`, etc.
+</Note>
+
+---
+
+## Creating a regex script
+
+Scripts are managed in the character sidebar under **Scripts → Regex**, or globally under **Settings → Bot → Global Regex**.
+
+<Steps>
+  <Step title="Open the scripts panel">
+    Open a character's edit view and navigate to the **Scripts** tab, then select **Regex**. For global scripts that apply to every character, go to **Settings → Global Regex**.
+  </Step>
+  <Step title="Add a new script">
+    Click the **+** button to create a new entry. An unnamed script appears in the list.
+  </Step>
+  <Step title="Set a name">
+    Enter a descriptive name in the **Name** field. This is only for your reference.
+  </Step>
+  <Step title="Choose a modification type">
+    Select when the rule runs from the **Modification Type** dropdown (see below).
+  </Step>
+  <Step title="Enter the pattern and replacement">
+    Fill in the **IN** field with your regex pattern and the **OUT** field with the replacement string.
+  </Step>
+  <Step title="Enable flags (optional)">
+    Toggle **Custom Flag** to access flag controls. Most scripts should have the **Global (g)** flag enabled so the replacement applies to all matches, not just the first.
+  </Step>
+</Steps>
+
+---
+
+## Modification types
+
+| Type | When it runs | What it affects |
+|---|---|---|
+| **Edit Input** (`editinput`) | Before the user's message is sent to the model | The user's message text |
+| **Edit Output** (`editoutput`) | After the model responds, before it is stored | The model's raw response |
+| **Edit Process** (`editprocess`) | During prompt construction | Text inside the prompt sent to the model |
+| **Edit Display** (`editdisplay`) | Before the message is rendered in the chat view | The displayed text only — does not affect stored data |
+| **Edit Translation Display** (`edittrans`) | After translation, before display | The translated text shown in the chat |
+| **Disabled** | Never | Script is saved but inactive |
+
+<Tip>
+Use **Edit Display** when you want cosmetic changes (like styling or formatting) without altering what the model sees or what is stored. Use **Edit Output** when you want to permanently transform the model's response.
+</Tip>
+
+---
+
+## Flags
+
+Enable **Custom Flag** on a script to access these options:
+
+<Accordion title="Standard JavaScript regex flags">
+  | Flag | Meaning |
+  |---|---|
+  | `g` — Global | Replace all matches, not just the first |
+  | `i` — Case Insensitive | Match regardless of letter case |
+  | `m` — Multi Line | `^` and `$` match start/end of each line |
+  | `u` — Unicode | Enable full Unicode matching |
+  | `s` — Dot All | `.` matches newlines |
+</Accordion>
+
+<Accordion title="Custom Risuai flags">
+  | Flag | Meaning |
+  |---|---|
+  | `<move_top>` | Move matching content to the top of the message |
+  | `<move_bottom>` | Move matching content to the bottom |
+  | `<repeat_back>` | Repeat the matched text after the replacement |
+  | `<cbs>` | Run Risuai's CBS parser on the `OUT` string before substituting |
+  | `<no_end_nl>` | Do not append a newline after the replacement |
+</Accordion>
+
+<Accordion title="Order flag">
+  The **Order** number controls which scripts run first when multiple scripts apply to the same stage. Lower numbers run earlier. Default is `0`. Use negative numbers to run before all unordered scripts.
+</Accordion>
+
+---
+
+## Use cases and examples
+
+<Accordion title="Convert markdown bold to styled HTML">
+  **Modification type:** Edit Display
+
+  This converts `**bold text**` to a colored `<strong>` element in the rendered view.
+
+  ```
+  IN:  \*\*(.+?)\*\*
+  OUT: <strong style="color: #8BE9FD;">$1</strong>
+  ```
+
+  Enable the `g` flag so all bold spans in a message are converted.
+</Accordion>
+
+<Accordion title="Strip unwanted asterisks from output">
+  **Modification type:** Edit Output
+
+  Removes all standalone asterisks that some models insert as action markers.
+
+  ```
+  IN:  \*([^*]+)\*
+  OUT: $1
+  ```
+</Accordion>
+
+<Accordion title="Inject a hidden instruction into the prompt">
+  **Modification type:** Edit Process
+
+  Appends a reminder to the end of every prompt without showing it in the chat view.
+
+  ```
+  IN:  $
+  OUT: \n[Always respond in character.]
+  ```
+
+  Use the `m` flag if you want to match end-of-line rather than end-of-string.
+</Accordion>
+
+<Accordion title="Build a custom GUI element">
+  **Modification type:** Edit Display
+
+  Regex scripts can output raw HTML that gets rendered in the chat. This example wraps text tagged with `[stat: ...]` in a styled badge.
+
+  ```
+  IN:  \[stat: (.+?)\]
+  OUT: <span style="background:#44475a;padding:2px 6px;border-radius:4px;font-size:0.8em;">$1</span>
+  ```
+
+  Make sure your Custom CSS (or inline styles) accounts for the surrounding theme colors.
+</Accordion>
+
+<Accordion title="Read-only quoted speech filter">
+  **Modification type:** Edit Input
+
+  Some workflows only care about spoken dialogue, not action text. This strips everything outside quotation marks.
+
+  ```
+  IN:  ^(?!["「]).*$\n?
+  OUT: (empty string)
+  ```
+
+  Enable the `g` and `m` flags.
+</Accordion>
+
+---
+
+## Tips for writing effective patterns
+
+- **Test your regex outside Risuai first.** Sites like regex101.com let you paste sample text and verify matches before adding the script.
+- **Be specific with your patterns.** Overly broad patterns (like `.*`) can match unintended text. Use anchors and character classes to narrow the scope.
+- **Mind the flags.** Forgetting `g` is the most common reason a rule only fixes the first occurrence.
+- **Edit Display vs. Edit Output.** If you're unsure which to use, start with Edit Display — it's non-destructive and you can always change it later.
+- **Script order matters.** If two scripts interact, use the Order flag to control which runs first.
+- **Use capture groups for reordering.** `$1`, `$2`, etc. let you rearrange matched segments in the replacement string.

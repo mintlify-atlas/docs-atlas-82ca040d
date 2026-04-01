@@ -1,0 +1,277 @@
+---
+title: "Plugin structure"
+description: "Plugin file format, metadata comment syntax, and the basic code skeleton every Risuai plugin follows."
+---
+
+## File format
+
+A Risuai plugin is a **single JavaScript file** (`.js`). It contains two sections:
+
+1. **Metadata comments** — special `//@ ` comment directives at the very top of the file that declare the plugin's identity, API version, user-configurable arguments, and update URL.
+2. **Plugin script** — an async IIFE (immediately-invoked function expression) wrapped in a `try/catch` that contains your plugin logic.
+
+```javascript
+//@name my_plugin
+//@display-name My Plugin
+//@api 3.0
+//@version 1.0.0
+//@arg api_key string Your API key
+
+(async () => {
+  try {
+    // Plugin logic here
+    const apiKey = await Risuai.getArgument('api_key');
+    console.log('Plugin initialized');
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+<Warning>
+Metadata comments **must be placed at the very top** of the file, before any code. The parser reads them in order, so placing them after code will cause them to be ignored or misread.
+</Warning>
+
+## Metadata comments
+
+### Required
+
+#### `//@name`
+
+The internal identifier for your plugin. Must be unique across all installed plugins.
+
+```javascript
+//@name my_plugin
+```
+
+<Warning>
+Do not change `//@name` after publishing. Existing installations use this name to identify the plugin in storage and settings. Renaming it will break those installations.
+</Warning>
+
+#### `//@api`
+
+Declares the API version the plugin targets. Use `3.0` for all new plugins.
+
+```javascript
+//@api 3.0
+```
+
+### Optional
+
+#### `//@display-name`
+
+A human-readable name shown in the Risuai plugin settings UI. Unlike `//@name`, this can be changed freely at any time without breaking anything.
+
+```javascript
+//@display-name My Awesome Plugin
+```
+
+#### `//@version`
+
+The plugin's version string. Required for automatic update checks to work. Use [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
+
+```javascript
+//@version 1.0.0
+```
+
+<Note>
+Place `//@version` near the top of the file — ideally right below `//@name` and `//@api` — so the update checker can read it efficiently without scanning the whole file.
+</Note>
+
+#### `//@arg`
+
+Declares a user-configurable argument. Each argument gets an input field in the plugin's settings panel in the Risuai UI.
+
+```
+//@arg <name> <type> <description>
+```
+
+Supported types:
+
+| Type | Description |
+|---|---|
+| `string` | Free-text string input |
+| `int` | Integer number input |
+
+```javascript
+//@arg api_key string Your API key from the provider dashboard
+//@arg max_retries int Maximum number of retry attempts (default: 3)
+```
+
+Access argument values at runtime with `await Risuai.getArgument('key')` and update them programmatically with `await Risuai.setArgument('key', value)`.
+
+#### `//@link`
+
+Adds a custom link that appears in the plugin's settings panel. Useful for pointing users to documentation, a changelog, or a support channel.
+
+```
+//@link <url> <label>
+```
+
+```javascript
+//@link https://github.com/yourname/plugin Documentation
+//@link https://github.com/yourname/plugin/issues Report an issue
+```
+
+#### `//@update-url`
+
+URL pointing to the latest raw `.js` file of your plugin. When provided, Risuai can check this URL for a newer `//@version` value and prompt the user to update.
+
+```javascript
+//@update-url https://raw.githubusercontent.com/username/repo/main/plugin.js
+```
+
+<Note>
+The server hosting the file must support **CORS** and **Range requests**. GitHub raw file URLs (`raw.githubusercontent.com`) satisfy both requirements and are the recommended hosting option.
+</Note>
+
+## Complete metadata example
+
+```javascript
+//@name weather_plugin
+//@display-name Weather Tools
+//@api 3.0
+//@version 1.2.0
+//@arg api_key string API key from weatherapi.com
+//@arg units string Unit system: metric or imperial (default: metric)
+//@link https://github.com/example/weather-plugin Documentation
+//@link https://github.com/example/weather-plugin/issues Report Issues
+//@update-url https://raw.githubusercontent.com/example/weather-plugin/main/plugin.js
+```
+
+## Script structure
+
+Every plugin script follows the same skeleton: an async IIFE with a top-level `try/catch`.
+
+<CodeGroup>
+
+```javascript JavaScript
+//@name my_plugin
+//@display-name My Plugin
+//@api 3.0
+
+(async () => {
+  try {
+
+    // 1. Read configuration
+    const apiKey = await Risuai.getArgument('api_key');
+
+    // 2. Register UI elements
+    await Risuai.registerButton({
+      name: 'My Action',
+      icon: '★',
+      iconType: 'html',
+      location: 'action'
+    }, async () => {
+      console.log('Button clicked');
+    });
+
+    // 3. Register handlers / providers / MCP tools
+    Risuai.addRisuScriptHandler('display', async (content) => {
+      return content; // pass through unchanged
+    });
+
+    console.log('Plugin initialized');
+
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+```typescript TypeScript
+//@name my_plugin
+//@display-name My Plugin
+//@api 3.0
+
+(async () => {
+  try {
+
+    // 1. Read configuration
+    const apiKey = await Risuai.getArgument('api_key') as string;
+
+    // 2. Register UI elements
+    await Risuai.registerButton({
+      name: 'My Action',
+      icon: '★',
+      iconType: 'html',
+      location: 'action'
+    }, async () => {
+      console.log('Button clicked');
+    });
+
+    // 3. Register handlers / providers / MCP tools
+    await Risuai.addRisuScriptHandler('display', async (content: string) => {
+      return content; // pass through unchanged
+    });
+
+    console.log('Plugin initialized');
+
+  } catch (error) {
+    console.log(`Error: ${(error as Error).message}`);
+  }
+})();
+```
+
+</CodeGroup>
+
+**Why an async IIFE?**
+
+- The top-level scope of a plugin file is not an ES module — you cannot use top-level `await` directly.
+- The IIFE creates an async context so every `Risuai.*` call can be `await`ed.
+- The `try/catch` prevents unhandled rejections from silently breaking the plugin.
+
+## TypeScript template
+
+For the best development experience, download the official TypeScript template which includes the full `risuai.d.ts` type definitions and a pre-configured `tsconfig.json`.
+
+<Steps>
+  <Step title="Open Plugin Settings">
+    In Risuai, navigate to **Plugin Settings**.
+  </Step>
+  <Step title="Open the developer menu">
+    Click the **`</>`** menu button.
+  </Step>
+  <Step title="Download the template">
+    Select **Download plugin template**. This downloads a folder containing:
+    - A starter `plugin.ts` file with metadata and the IIFE skeleton
+    - `risuai.d.ts` — the full API type definitions
+    - `tsconfig.json` — TypeScript configuration
+  </Step>
+  <Step title="Open in your editor">
+    Open the template folder in VS Code (or your preferred IDE) to get full IntelliSense, type checking, and autocompletion for the entire Risuai plugin API.
+  </Step>
+</Steps>
+
+<Tip>
+Compile your TypeScript to a single `.js` file (e.g., with `tsc` or `esbuild`) and import the output into Risuai. The compiled file is what Risuai loads — keep the `.ts` source in your repo for development.
+</Tip>
+
+## Minimal working example
+
+The following plugin registers a floating action button. When clicked, it reads the current character name and logs it to the console.
+
+```javascript
+//@name char_greeter
+//@display-name Character Greeter
+//@api 3.0
+//@version 1.0.0
+
+(async () => {
+  try {
+    await Risuai.registerButton({
+      name: 'Greet Character',
+      icon: '👋',
+      iconType: 'html',
+      location: 'action'
+    }, async () => {
+      const char = await Risuai.getCharacter();
+      console.log(`Hello, ${char.name}!`);
+    });
+
+    console.log('Character Greeter plugin ready');
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```

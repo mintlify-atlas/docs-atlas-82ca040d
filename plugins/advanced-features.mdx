@@ -1,0 +1,634 @@
+---
+title: "Advanced Features"
+description: "Script handlers, text replacers, custom AI providers, MCP integration, body interceptors, asset management, and theming"
+---
+
+# Advanced Features
+
+## Script Handlers
+
+Script handlers let you intercept and transform text at four different points in the processing pipeline.
+
+### `addRisuScriptHandler(mode, callback)`
+
+```typescript
+addRisuScriptHandler(
+  mode: 'display' | 'output' | 'process' | 'input',
+  func: (content: string) => string | null | undefined | Promise<string | null | undefined>
+): Promise<void>
+```
+
+<ParamField body="mode" type="ScriptMode" required>
+  The processing stage to hook into:
+
+  | Mode | When it runs |
+  |------|-------------|
+  | `display` | Before text is rendered to the user |
+  | `output` | After AI output is received |
+  | `process` | During content processing |
+  | `input` | Before user input is sent |
+</ParamField>
+
+<ParamField body="func" type="(content: string) => string | null | undefined | Promise<...>" required>
+  A function that receives the current text and returns the (optionally modified) text. Return `null` or `undefined` to leave the content unchanged.
+</ParamField>
+
+### `removeRisuScriptHandler(mode, fn)`
+
+```typescript
+removeRisuScriptHandler(
+  mode: ScriptMode,
+  func: (content: string) => string | null | undefined | Promise<string | null | undefined>
+): Promise<void>
+```
+
+### Example: Markdown Processor
+
+```javascript
+//@name markdown_processor
+//@display-name Markdown Processor
+//@api 3.0
+
+(async () => {
+  try {
+    // Transform AI output before displaying
+    Risuai.addRisuScriptHandler('display', async (content) => {
+      // Convert **bold** to <strong>bold</strong>
+      content = content.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      // Convert *italic* to <em>italic</em>
+      content = content.replace(/\*(.+?)\*/g, '<em>$1</em>');
+      return content;
+    });
+
+    // Trim whitespace from user input before sending
+    Risuai.addRisuScriptHandler('input', async (content) => {
+      return content.trim();
+    });
+
+    console.log('Markdown processor registered');
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+---
+
+## Text Replacers
+
+Text replacers operate on the message array sent to and received from the AI, giving you access to the full conversation context.
+
+### `addRisuReplacer(stage, callback)`
+
+Two overloaded signatures — one for each stage:
+
+```typescript
+// Modify the message array before sending to AI
+addRisuReplacer(
+  type: 'beforeRequest',
+  func: (messages: OpenAIChat[], type: string) => OpenAIChat[] | Promise<OpenAIChat[]>
+): Promise<void>
+
+// Modify the AI's response text after receiving
+addRisuReplacer(
+  type: 'afterRequest',
+  func: (content: string, type: string) => string | Promise<string>
+): Promise<void>
+```
+
+<ParamField body="type" type="'beforeRequest' | 'afterRequest'" required>
+  | Stage | Description |
+  |-------|-------------|
+  | `beforeRequest` | Receives the full `OpenAIChat[]` message array before it is sent to the AI. Return the modified array. |
+  | `afterRequest` | Receives the raw response string from the AI. Return the modified string. |
+</ParamField>
+
+### `removeRisuReplacer(stage, fn)`
+
+```typescript
+removeRisuReplacer(type: 'beforeRequest' | 'afterRequest', func: Function): Promise<void>
+```
+
+### Example
+
+```javascript
+// Inject a system message before every request
+const beforeHandler = async (messages, type) => {
+  return [
+    { role: 'system', content: 'Always respond in a friendly tone.' },
+    ...messages
+  ];
+};
+Risuai.addRisuReplacer('beforeRequest', beforeHandler);
+
+// Censor specific words in AI responses
+const afterHandler = async (content, type) => {
+  return content.replace(/\bbadword\b/gi, '[removed]');
+};
+Risuai.addRisuReplacer('afterRequest', afterHandler);
+
+// Remove handlers when no longer needed
+await Risuai.onUnload(async () => {
+  Risuai.removeRisuReplacer('beforeRequest', beforeHandler);
+  Risuai.removeRisuReplacer('afterRequest', afterHandler);
+});
+```
+
+---
+
+## Custom AI Provider
+
+Register a plugin as a fully custom AI backend that Risuai can select and use for generation.
+
+### `addProvider(name, callback, options?)`
+
+```typescript
+addProvider(
+  name: string,
+  func: ProviderFunction,
+  options?: ProviderOptions
+): Promise<void>
+```
+
+<ParamField body="name" type="string" required>
+  The provider name shown in Risuai's model selector.
+</ParamField>
+
+<ParamField body="func" type="ProviderFunction" required>
+  Async function called for each generation request.
+
+  Signature: `(args: ProviderArguments, abortSignal?: AbortSignal) => Promise<ProviderResponse>`
+</ParamField>
+
+<ParamField body="options" type="ProviderOptions">
+  Optional configuration for the provider.
+
+  <Expandable title="ProviderOptions fields">
+    <ParamField body="tokenizer" type="string">
+      Built-in tokenizer name (e.g. `'gpt-4'`) for context token counting.
+    </ParamField>
+    <ParamField body="tokenizerFunc" type="(content: string) => number[] | Promise<number[]>">
+      Custom tokenizer function. Receives a string, returns an array of token IDs.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### `ProviderArguments` Fields
+
+<ResponseField name="prompt_chat" type="OpenAIChat[]">
+  The full conversation history in OpenAI chat format.
+</ResponseField>
+
+<ResponseField name="temperature" type="number">
+  Temperature value (0–100 scale in Risuai; divide by 100 for most APIs).
+</ResponseField>
+
+<ResponseField name="max_tokens" type="number">
+  Maximum tokens to generate.
+</ResponseField>
+
+<ResponseField name="frequency_penalty" type="number">
+  Frequency penalty.
+</ResponseField>
+
+<ResponseField name="presence_penalty" type="number">
+  Presence penalty.
+</ResponseField>
+
+<ResponseField name="min_p" type="number">
+  Min-P sampling threshold.
+</ResponseField>
+
+<ResponseField name="repetition_penalty" type="number">
+  Repetition penalty.
+</ResponseField>
+
+<ResponseField name="top_k" type="number">
+  Top-K sampling value.
+</ResponseField>
+
+<ResponseField name="top_p" type="number">
+  Top-P (nucleus) sampling value.
+</ResponseField>
+
+<ResponseField name="mode" type="string">
+  Generation mode string indicating context (e.g. chat, summarization).
+</ResponseField>
+
+### `ProviderResponse` Fields
+
+<ResponseField name="success" type="boolean">
+  Whether the request succeeded.
+</ResponseField>
+
+<ResponseField name="content" type="string | ReadableStream<string>">
+  The generated text. Pass a `ReadableStream<string>` for streaming output.
+</ResponseField>
+
+### Example: Custom API Provider with Streaming
+
+```javascript
+//@name my_provider
+//@display-name My Custom Provider
+//@api 3.0
+//@arg api_key string Your API key
+//@arg model string Model name (default: my-model-v1)
+
+(async () => {
+  try {
+    await Risuai.addProvider(
+      'MyProvider',
+      async (args, abortSignal) => {
+        const apiKey = await Risuai.getArgument('api_key');
+        const model  = await Risuai.getArgument('model') || 'my-model-v1';
+
+        const response = await Risuai.nativeFetch('https://api.example.com/v1/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            messages: args.prompt_chat,
+            temperature: args.temperature / 100,
+            max_tokens: args.max_tokens,
+            stream: true
+          }),
+          signal: abortSignal
+        });
+
+        if (!response.ok) {
+          return { success: false, content: `Request failed: ${response.status}` };
+        }
+
+        // Return a streaming response
+        const stream = response.body.pipeThrough(new TextDecoderStream());
+        return { success: true, content: stream };
+      },
+      { tokenizer: 'gpt-4' }
+    );
+
+    console.log('Provider registered');
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+---
+
+## MCP Integration
+
+Register a [Model Context Protocol](https://modelcontextprotocol.io/) module to expose tools the AI can call during generation.
+
+### `registerMCP(manifest, getToolList, callTool)`
+
+```typescript
+registerMCP(
+  arg: {
+    identifier: string;  // must start with "plugin:"
+    name: string;
+    version: string;
+    description: string;
+  },
+  getToolList: () => Promise<MCPToolDef[]>,
+  callTool: (toolName: string, content: any) => Promise<MCPToolCallContent[]>
+): Promise<void>
+```
+
+<ParamField body="arg.identifier" type="string" required>
+  A unique identifier for this MCP module. **Must start with `plugin:`**.
+</ParamField>
+
+<ParamField body="arg.name" type="string" required>
+  Human-readable name shown in the UI.
+</ParamField>
+
+<ParamField body="arg.version" type="string" required>
+  Semantic version string, e.g. `'1.0.0'`.
+</ParamField>
+
+<ParamField body="arg.description" type="string" required>
+  Description of what the module provides.
+</ParamField>
+
+<ParamField body="getToolList" type="() => Promise<MCPToolDef[]>" required>
+  Called when the AI needs the list of available tools. Return an array of tool definitions.
+</ParamField>
+
+<ParamField body="callTool" type="(toolName: string, content: any) => Promise<MCPToolCallContent[]>" required>
+  Called when the AI invokes a tool. Receives the tool name and parsed input object. Return an array of content items.
+</ParamField>
+
+### Tool Content Types
+
+<Expandable title="MCPToolCallContent types">
+
+**Text result:**
+```typescript
+{ type: 'text', text: string }
+```
+
+**Image or audio (base64):**
+```typescript
+{ type: 'image' | 'audio', data: string, mimeType: string }
+// e.g. mimeType: 'image/png', 'audio/mp3'
+```
+
+**Resource reference:**
+```typescript
+{ type: 'resource', resource: { uri: string, mimeType: string, text: string } }
+```
+
+</Expandable>
+
+### `unregisterMCP(identifier)`
+
+```typescript
+unregisterMCP(identifier: string): Promise<void>
+```
+
+### Example: Weather Tool
+
+```javascript
+//@name weather_mcp
+//@display-name Weather MCP
+//@api 3.0
+//@arg api_key string OpenWeatherMap API key
+
+(async () => {
+  try {
+    await Risuai.registerMCP(
+      {
+        identifier: 'plugin:weather-tools',
+        name: 'Weather Tools',
+        version: '1.0.0',
+        description: 'Provides real-time weather data to the AI'
+      },
+      // getToolList
+      async () => [
+        {
+          name: 'get_weather',
+          description: 'Gets the current weather for a city',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              city: { type: 'string', description: 'City name' }
+            },
+            required: ['city']
+          }
+        },
+        {
+          name: 'get_forecast',
+          description: 'Gets a 5-day weather forecast for a city',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              city:  { type: 'string', description: 'City name' },
+              days:  { type: 'number', description: 'Number of days (1–5)' }
+            },
+            required: ['city']
+          }
+        }
+      ],
+      // callTool
+      async (toolName, content) => {
+        const apiKey = await Risuai.getArgument('api_key');
+
+        if (toolName === 'get_weather') {
+          const resp = await Risuai.nativeFetch(
+            `https://api.openweathermap.org/data/2.5/weather?q=${content.city}&appid=${apiKey}&units=metric`
+          );
+          const data = await resp.json();
+          return [{ type: 'text', text: `${data.name}: ${data.main.temp}°C, ${data.weather[0].description}` }];
+        }
+
+        if (toolName === 'get_forecast') {
+          // ... fetch forecast
+          return [{ type: 'text', text: 'Forecast data here' }];
+        }
+
+        return [{ type: 'text', text: 'Unknown tool' }];
+      }
+    );
+
+    await Risuai.onUnload(async () => {
+      await Risuai.unregisterMCP('plugin:weather-tools');
+    });
+
+    console.log('Weather MCP registered');
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+---
+
+## Body Interceptors
+
+Intercept and modify HTTP request bodies sent to LLM APIs. Sensitive fields (such as API keys) are stripped before your callback receives the body.
+
+<Warning>
+Body interceptors require the `'replacer'` permission. The user must grant consent before the interceptor is registered. If permission is denied, `registerBodyIntercepter()` returns `null`.
+</Warning>
+
+### `registerBodyIntercepter(callback)`
+
+```typescript
+registerBodyIntercepter(
+  callback: (body: any, type: string) => any
+): Promise<{ id: string } | null>
+```
+
+<ParamField body="callback" type="(body: any, type: string) => any" required>
+  Receives the sanitized request body object and a `type` string identifying the request context. Return the modified body.
+</ParamField>
+
+<ResponseField name="returns" type="{ id: string } | null">
+  An object with the interceptor `id` for later removal, or `null` if the user denied permission.
+</ResponseField>
+
+### `unregisterBodyIntercepter(id)`
+
+```typescript
+unregisterBodyIntercepter(id: string): Promise<void>
+```
+
+### Example
+
+```javascript
+const interceptor = await Risuai.registerBodyIntercepter(async (body, type) => {
+  // Force a specific temperature
+  body.temperature = 0.7;
+  // Enable streaming
+  body.stream = true;
+  return body;
+});
+
+if (interceptor) {
+  console.log('Interceptor registered:', interceptor.id);
+
+  await Risuai.onUnload(async () => {
+    await Risuai.unregisterBodyIntercepter(interceptor.id);
+  });
+} else {
+  console.log('Permission denied — interceptor not registered.');
+}
+```
+
+---
+
+## Asset Management
+
+### `readImage(assetId?)`
+
+Reads an image asset from Risuai's asset storage.
+
+```typescript
+readImage(path?: string): Promise<any>
+```
+
+<ParamField body="path" type="string">
+  The asset ID or path to read.
+</ParamField>
+
+```javascript
+const imageData = await Risuai.readImage('my-asset-id');
+```
+
+---
+
+### `saveAsset(data)`
+
+Saves binary data as an asset and returns its stored path/ID.
+
+```typescript
+saveAsset(data: any): Promise<string>
+```
+
+<ParamField body="data" type="any" required>
+  Asset data to save (e.g. a `Blob`, `ArrayBuffer`, or base64 string).
+</ParamField>
+
+<ResponseField name="returns" type="string">
+  The saved asset's path or ID.
+</ResponseField>
+
+```javascript
+const savedPath = await Risuai.saveAsset(myImageBlob);
+console.log('Saved at:', savedPath);
+```
+
+---
+
+## Theming
+
+### Color Scheme
+
+Control the application's color palette at runtime.
+
+**Available preset names:** `'default'`, `'dark'`, `'light'`, `'cherry'`, `'galaxy'`, `'nature'`, `'realblack'`, `'monokai-light'`, `'monokai-black'`
+
+```typescript
+changeColorScheme(name: string): Promise<void>
+getColorScheme(): Promise<{ name: string; scheme: ColorScheme }>
+setColorScheme(scheme: ColorScheme): Promise<void>
+```
+
+<Expandable title="ColorScheme fields">
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `bgcolor` | `string` | Main background color |
+| `darkbg` | `string` | Secondary background color |
+| `borderc` | `string` | Border color |
+| `selected` | `string` | Selected/accent color |
+| `draculared` | `string` | Accent red color |
+| `textcolor` | `string` | Primary text color |
+| `textcolor2` | `string` | Secondary text color |
+| `darkBorderc` | `string` | Dark border color |
+| `darkbutton` | `string` | Button background color |
+| `type` | `'light' \| 'dark'` | Light or dark mode hint |
+
+</Expandable>
+
+<CodeGroup>
+
+```javascript Preset
+// Switch to a built-in preset
+await Risuai.changeColorScheme('dark');
+
+// Get the current scheme
+const { name, scheme } = await Risuai.getColorScheme();
+console.log(name);         // e.g. "dark"
+console.log(scheme.bgcolor); // e.g. "#1a1a2e"
+```
+
+```javascript Custom
+// Apply a fully custom color scheme
+await Risuai.setColorScheme({
+  bgcolor: '#1a1a2e',
+  darkbg: '#16213e',
+  borderc: '#0f3460',
+  selected: '#e94560',
+  draculared: '#e94560',
+  textcolor: '#ffffff',
+  textcolor2: '#a8a8b3',
+  darkBorderc: '#0a2040',
+  darkbutton: '#0f3460',
+  type: 'dark'
+});
+```
+
+</CodeGroup>
+
+---
+
+### Text Theme
+
+Control the colors of chat text elements.
+
+**Available preset names:** `'standard'`, `'highcontrast'`
+
+```typescript
+changeTextTheme(name: string): Promise<void>
+getTextTheme(): Promise<{ name: string; customTheme: CustomTextTheme }>
+setCustomTextTheme(theme: CustomTextTheme): Promise<void>
+```
+
+<Expandable title="CustomTextTheme fields">
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `FontColorStandard` | `string` | Regular text color |
+| `FontColorBold` | `string` | Bold text color |
+| `FontColorItalic` | `string` | Italic text color |
+| `FontColorItalicBold` | `string` | Bold italic text color |
+| `FontColorQuote1` | `string` | Primary quote color |
+| `FontColorQuote2` | `string` | Secondary quote color |
+
+</Expandable>
+
+<CodeGroup>
+
+```javascript Preset
+await Risuai.changeTextTheme('highcontrast');
+
+const { name, customTheme } = await Risuai.getTextTheme();
+console.log(name); // "highcontrast"
+```
+
+```javascript Custom
+await Risuai.setCustomTextTheme({
+  FontColorStandard:   '#ffffff',
+  FontColorBold:       '#ffdd57',
+  FontColorItalic:     '#aabbff',
+  FontColorItalicBold: '#ffaaff',
+  FontColorQuote1:     '#88ffaa',
+  FontColorQuote2:     '#ffaa88'
+});
+```
+
+</CodeGroup>

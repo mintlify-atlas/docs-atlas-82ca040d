@@ -1,0 +1,142 @@
+---
+title: "Chat"
+description: "How the Risuai chat interface works — sending messages, managing sessions, branching conversations, group chats, and chat export."
+---
+
+The chat interface is where you interact with your AI characters. Risuai's chat system is designed to feel natural while offering powerful controls for managing conversation history, branching timelines, and multi-character scenarios.
+
+## How the chat interface works
+
+When you select a character from the sidebar, Risuai opens the **chat view** for that character. The interface is divided into three main areas:
+
+- **Portrait area** — displays the character's image (or emotion image if enabled)
+- **Message list** — the scrollable conversation history
+- **Input bar** — where you type and send your messages
+
+Each message in the history is shown with the speaker's name and a set of action buttons (edit, delete, regenerate). The character's first message (greeting) is always pinned at the top of a new session.
+
+## Starting a new chat
+
+<Steps>
+  <Step title="Select a character">
+    Click any character in the sidebar to open their chat. If the character has no prior conversation, Risuai displays their first message automatically.
+  </Step>
+  <Step title="Choose an opening greeting">
+    If the character has **alternate greetings** configured, you can cycle through them using the arrows next to the first message before sending your first reply.
+  </Step>
+  <Step title="Send your first message">
+    Type in the input bar and press **Enter** or click **Send**. Risuai builds the prompt and streams the AI's response into the message list.
+  </Step>
+</Steps>
+
+<Tip>
+You can press **Shift+Enter** in the input bar to insert a newline without sending the message.
+</Tip>
+
+## Sending messages and regenerating responses
+
+- **Send** — submits your input and requests a new AI response
+- **Regenerate** — discards the last AI response and requests a new one with the same context
+- **Continue** — extends the last AI response without sending a new user message
+- **Impersonate** — generates a response as if you were the character (useful for writing assistance)
+
+<Note>
+While a response is streaming, a **Stop** button appears. Clicking it halts generation and saves whatever has been received so far.
+</Note>
+
+## Editing messages
+
+Every message in the history can be edited directly:
+
+<Steps>
+  <Step title="Click the edit icon">
+    Hover over any message to reveal the action buttons, then click the **pencil** icon.
+  </Step>
+  <Step title="Modify the text">
+    The message becomes an editable text field. Make your changes.
+  </Step>
+  <Step title="Confirm or cancel">
+    Click **Save** to apply changes. The edited message is saved in-place within the chat history.
+  </Step>
+</Steps>
+
+<Warning>
+Editing an earlier message does not automatically regenerate later messages. If you want the AI to respond differently after an edit, use **Regenerate** on the last AI message.
+</Warning>
+
+## Chat branching — multiple sessions per character
+
+Each character can have **multiple independent chat sessions** (branches). This lets you explore different story paths or scenarios with the same character without overwriting previous conversations.
+
+<Steps>
+  <Step title="Open the chat list">
+    In the chat view, click the **chat session** button (the list icon near the top of the chat panel) to see all sessions for the current character.
+  </Step>
+  <Step title="Create a new session">
+    Click **New Chat** to start a fresh conversation. The new session begins with the character's first message.
+  </Step>
+  <Step title="Switch between sessions">
+    Click any session in the list to switch to it instantly. Your position in each session is preserved independently.
+  </Step>
+  <Step title="Rename or delete sessions">
+    Long-press or right-click a session to rename it for easier identification, or delete it if no longer needed.
+  </Step>
+</Steps>
+
+<Tip>
+Use **chat folders** to organize sessions into named groups. This is especially helpful when running long-form narratives with dozens of branching paths.
+</Tip>
+
+## Group chats
+
+Group chats let you place multiple characters in a single conversation. Each character responds in turn, creating a dynamic multi-voice roleplay.
+
+<Steps>
+  <Step title="Create or open a group">
+    Select a group character from the sidebar. See [Characters → Group characters](/features/characters#group-characters) for setup instructions.
+  </Step>
+  <Step title="Send a message">
+    Type your message normally. Risuai determines which character responds next based on the configured talk ratios and the `autoMode` setting.
+  </Step>
+  <Step title="Manual turn selection">
+    In manual mode, a panel appears after each AI response letting you choose which character speaks next. Click a character's avatar to select them.
+  </Step>
+</Steps>
+
+<Note>
+Each character in a group still uses their own personality description, lorebook, and system prompt. These are merged into the combined prompt for each turn.
+</Note>
+
+## Chat actions and menus
+
+The chat interface exposes several additional actions via the toolbar and context menus:
+
+| Action | Description |
+|--------|-------------|
+| **Export chat** | Save the current session as JSON, TXT, or HTML |
+| **Import chat** | Load a previously exported chat (JSON, JSONL, TXT, HTML) |
+| **Export all chats** | Save every session for the current character as a single JSON file |
+| **Author note** | Inject a temporary instruction that appears near the bottom of the context window for the next generation |
+| **Local lorebook** | Add lorebook entries scoped to only this chat session |
+| **Token counter** | Estimate how many tokens the current context will consume |
+
+### Exporting a chat
+
+<Steps>
+  <Step title="Open the export menu">
+    Click the menu icon in the chat toolbar and select **Export Chat**.
+  </Step>
+  <Step title="Choose a format">
+    - **JSON** — machine-readable, re-importable into Risuai
+    - **TXT** — plain text transcript
+    - **HTML File** — styled webpage with speaker names
+    - **HTML Embed** — copies an HTML table to your clipboard for pasting elsewhere
+  </Step>
+  <Step title="Translation option">
+    For TXT and HTML exports, you can optionally translate the content using Risuai's built-in translator before exporting.
+  </Step>
+</Steps>
+
+## Mobile interface
+
+Risuai's chat interface is fully responsive. On mobile devices, the sidebar, character portrait, and input bar are reorganized into a compact stacked layout. Swipe gestures are supported for navigating between the chat list and the message view.

@@ -1,0 +1,430 @@
+---
+title: "Migration Guide"
+description: "Migrating Risuai plugins from API v2.0/v2.1 to API v3.0"
+---
+
+# Migration Guide: API v2.1 → v3.0
+
+API v3.0 is a significant architectural overhaul with a focus on security and stability. It is **not backward-compatible** with v2.0 or v2.1. This guide walks through every breaking change and provides before/after code examples for common patterns.
+
+<Note>
+If you are starting a new plugin, use API v3.0 from the beginning. There is no reason to target v2.1 for new work.
+</Note>
+
+---
+
+## Overview of What Changed
+
+| Aspect | v2.0 / v2.1 | v3.0 |
+|--------|-------------|------|
+| Execution environment | Runs in the main document context | Runs in a sandboxed `<iframe>` |
+| API access | Global functions (`getDatabase()`, etc.) | All APIs through `Risuai` global object |
+| Async | Some methods synchronous | **All methods return Promises** |
+| DOM access | `document` directly | `Risuai.getRootDocument()` → `SafeDocument` |
+| DOM element type | Standard `HTMLElement` | `SafeElement` wrapper |
+| Event listener removal | Pass function reference | Pass unique string ID returned by `addEventListener` |
+| Data between plugins | Shared scope | Isolated; use `safeLocalStorage` to share explicitly |
+| Custom UI | DOM manipulation on main document | Build in iframe, show with `showContainer('fullscreen')` |
+| Settings button | MutationObserver hack on main DOM | `Risuai.registerSetting()` |
+| Action button | `setInterval` polling main DOM | `Risuai.registerButton()` |
+| Character access | `getChar()` / `setChar()` | `Risuai.getCharacter()` / `Risuai.setCharacter()` |
+| Arguments | `getArg()` / `setArg()` | `Risuai.getArgument()` / `Risuai.setArgument()` |
+
+---
+
+## Step 1 — Update the API Declaration
+
+Change the `//@api` metadata at the top of your plugin file:
+
+```javascript
+// Before
+//@api 2.1
+
+// After
+//@api 3.0
+```
+
+---
+
+## Step 2 — Wrap Everything in `Risuai`
+
+All APIs are now accessed through the `Risuai` global object (also available as `risuai`).
+
+<Tabs>
+  <Tab title="Database">
+
+```javascript
+// v2.1
+const db = getDatabase();
+setDatabaseLite(db);
+setDatabase(db);
+
+// v3.0
+const db = await Risuai.getDatabase();
+await Risuai.setDatabaseLite(db);
+await Risuai.setDatabase(db);
+```
+
+  </Tab>
+  <Tab title="Character">
+
+```javascript
+// v2.1
+const char = getChar();
+setChar(char);
+
+// v3.0
+const char = await Risuai.getCharacter();
+await Risuai.setCharacter(char);
+```
+
+  </Tab>
+  <Tab title="Arguments">
+
+```javascript
+// v2.1
+const key = getArg('api_key');
+setArg('api_key', 'new-key');
+
+// v3.0
+const key = await Risuai.getArgument('api_key');
+await Risuai.setArgument('api_key', 'new-key');
+```
+
+  </Tab>
+  <Tab title="Storage">
+
+```javascript
+// v2.1 (synchronous)
+pluginStorage.setItem('key', 'value');
+const val = pluginStorage.getItem('key');
+
+// v3.0 (async)
+await Risuai.pluginStorage.setItem('key', 'value');
+const val = await Risuai.pluginStorage.getItem('key');
+```
+
+  </Tab>
+</Tabs>
+
+---
+
+## Step 3 — Migrate All APIs to Async
+
+**This is the single most common source of bugs when migrating.** In v3.0, every `Risuai` method — even ones that look synchronous — returns a Promise. Always `await` them.
+
+```javascript
+// v2.1 — synchronous
+const char = getChar();
+console.log(char.name);
+
+// v3.0 — always async
+const char = await Risuai.getCharacter();
+console.log(char.name);
+```
+
+<Warning>
+Calling a v3.0 method without `await` returns a `Promise` object, not the value. This silently breaks your plugin without throwing an error.
+</Warning>
+
+Wrap your entire plugin in an async IIFE and add error handling:
+
+```javascript
+//@api 3.0
+
+(async () => {
+  try {
+    // All your plugin code here — always await API calls
+    const char = await Risuai.getCharacter();
+    console.log(char.name);
+  } catch (error) {
+    console.log(`Plugin error: ${error.message}`);
+  }
+})();
+```
+
+---
+
+## Step 4 — Migrate DOM Access
+
+### Option A: Use the Iframe (Recommended)
+
+Build your UI inside the plugin's own iframe using the standard `document` API. Show it with `showContainer('fullscreen')`.
+
+```javascript
+// v2.1 — Modal built directly on main document
+const container = document.createElement('div');
+container.innerHTML = '<h1>Hello World Modal</h1>';
+document.body.appendChild(container);
+
+// v3.0 — Built inside the iframe (same standard DOM API, different context)
+const container = document.createElement('div');
+container.innerHTML = '<h1>Hello World</h1>';
+document.body.appendChild(container);
+// Don't forget to reveal the iframe
+await Risuai.showContainer('fullscreen');
+```
+
+### Option B: Access the Main Document
+
+Only use this when you truly need to interact with Risuai's native UI elements.
+
+```javascript
+// v2.1
+const element = document.querySelector('.my-class');
+
+// v3.0
+const rootDoc = await Risuai.getRootDocument();
+const element = await rootDoc.querySelector('.my-class');
+```
+
+---
+
+## Step 5 — Register Settings and Buttons Officially
+
+### Settings Menu Item
+
+```javascript
+// v2.1 — MutationObserver hack
+const observer = new MutationObserver(() => {
+  const menu = document.querySelector('.rs-setting-cont-3');
+  if (menu && !document.querySelector('.my-plugin-settings')) {
+    const button = document.createElement('div');
+    button.className = 'my-plugin-settings';
+    button.innerHTML = '⚙️ My Plugin Settings';
+    button.onclick = () => {
+      // build modal on main document...
+    };
+    menu.appendChild(button);
+  }
+});
+observer.observe(document.body, { childList: true, subtree: true });
+
+// v3.0 — Official API
+await Risuai.registerSetting(
+  'My Plugin Settings',
+  async () => {
+    // Build UI in iframe
+    document.body.innerHTML = '<h1>Settings</h1>';
+    await Risuai.showContainer('fullscreen');
+  },
+  '⚙️',
+  'html'
+);
+```
+
+### Action Button
+
+```javascript
+// v2.1 — setInterval hack
+setInterval(() => {
+  if (!document.querySelector('.my-plugin-btn')) {
+    const button = document.createElement('div');
+    button.style.position = 'fixed';
+    button.style.top = '10px';
+    button.style.right = '10px';
+    button.style.zIndex = '1000';
+    button.className = 'my-plugin-btn';
+    button.innerHTML = '<img src="https://example.com/icon.png" />';
+    button.onclick = () => { /* action */ };
+    document.body.appendChild(button);
+  }
+}, 100);
+
+// v3.0 — Official API
+await Risuai.registerButton({
+  name: 'My Action',
+  icon: 'https://example.com/icon.png',
+  iconType: 'img',
+  location: 'action'
+}, async () => {
+  // action
+});
+```
+
+---
+
+## Step 6 — Migrate SafeElement Usage
+
+DOM elements returned by `getRootDocument()` are `SafeElement` wrappers, not standard `HTMLElement`. All property access is replaced by method calls.
+
+```javascript
+// v2.1 — Standard HTMLElement
+element.style.color = 'red';
+element.textContent = 'Hello';
+element.className = 'active';
+element.innerHTML = '<div>Content</div>';
+
+// v3.0 — SafeElement methods (async)
+await element.setStyle('color', 'red');
+await element.setTextContent('Hello');
+await element.setClassName('active');
+await element.setInnerHTML('<div>Content</div>');
+```
+
+```javascript
+// v2.1 — Reading values synchronously
+const text = element.textContent;
+const cls  = element.className;
+
+// v3.0 — Reading values asynchronously
+const text = await element.textContent();
+const cls  = await element.getClassName();
+```
+
+---
+
+## Step 7 — Update Event Listeners
+
+In v3.0, `addEventListener` returns a unique string ID. You must store this ID to remove the listener later — passing the function reference no longer works.
+
+```javascript
+// v2.1
+element.addEventListener('click', myHandler);
+// ...later:
+element.removeEventListener('click', myHandler);
+
+// v3.0
+const listenerId = await element.addEventListener('click', async (event) => {
+  console.log('Clicked!');
+});
+// ...later:
+await element.removeEventListener('click', listenerId);
+```
+
+---
+
+## Deprecated Name Reference
+
+These old names still work in v3.0 for compatibility, but should not be used in new code:
+
+| Deprecated | Replacement |
+|-----------|-------------|
+| `Risuai.getChar()` | `Risuai.getCharacter()` |
+| `Risuai.setChar(char)` | `Risuai.setCharacter(char)` |
+| `Risuai.getArg(key)` | `Risuai.getArgument(key)` |
+| `Risuai.setArg(key, value)` | `Risuai.setArgument(key, value)` |
+
+---
+
+## Security Model in v3.0
+
+API v3.0 implements multiple layers of security that did not exist in v2.1:
+
+1. **Iframe isolation** — Plugins cannot access the main application scope, other plugins' data, or internal APIs.
+2. **Structured cloning** — All data passed between the plugin and main app is deep-copied via `postMessage`, preventing prototype pollution.
+3. **SafeElement wrapper** — DOM access goes through a restricted proxy; dangerous attributes and operations are blocked.
+4. **Attribute allowlist** — Only `x-` prefixed custom attributes can be read/written directly on `SafeElement`.
+5. **HTML sanitization** — All HTML set via `setInnerHTML` / `setOuterHTML` is sanitized with DOMPurify; script tags are removed.
+6. **Event type allowlist** — Only safe event types are forwarded; keyboard events are randomly delayed to prevent timing fingerprinting.
+7. **URL validation** — Anchor elements only accept `http` / `https` URLs.
+8. **Element whitelist** — `createElement()` only creates whitelisted HTML tags; unknown tags produce `<div>`.
+
+---
+
+## Supporting Multiple API Versions
+
+If you need one plugin file to support v2.0, v2.1, and v3.0 simultaneously, declare all versions and use feature detection:
+
+```javascript
+//@api 2.0 2.1 3.0
+
+(async () => {
+  // Works in all versions except the long-deprecated 1.0
+  const apiVersion = (typeof Risuai !== 'undefined' ? Risuai.apiVersion : apiVersion) || '2.0';
+
+  if (apiVersion === '3.0') {
+    // v3.0 path
+    const doc = await Risuai.getRootDocument();
+    const char = await Risuai.getCharacter();
+    console.log(char.name);
+  } else if (apiVersion === '2.1') {
+    // v2.1 path
+    const doc = safeDocument;
+    const char = getChar();
+    console.log(char.name);
+  } else {
+    // v2.0 path
+    const doc = document;
+    const char = getChar();
+    console.log(char.name);
+  }
+})();
+```
+
+---
+
+## Deprecation Schedule
+
+| Version | Status | Notes |
+|---------|--------|-------|
+| 1.0 | **Deprecated** | No longer supported. Plugins will not run. |
+| 2.0 | Deprecated after account system release | Legacy support only; will be removed quickly after account system ships. |
+| 2.1 | Long-term support (deprecation date TBD) | Still supported but will show security warnings after v2.0 is removed. |
+| 3.0 | **Recommended** | Will be supported indefinitely unless critical security issues arise. |
+
+---
+
+## Complete v3.0 Plugin Example
+
+```javascript
+//@name my_migrated_plugin
+//@display-name My Migrated Plugin
+//@api 3.0
+//@arg my_setting string A configurable setting
+
+(async () => {
+  try {
+    console.log('Plugin initialized');
+
+    // Register a settings button
+    await Risuai.registerSetting(
+      'My Plugin Settings',
+      async () => {
+        const setting = await Risuai.getArgument('my_setting');
+        document.body.innerHTML = `
+          <div style="padding: 20px; font-family: sans-serif; background: #1e1e1e; color: white; height: 100vh;">
+            <h1>My Plugin Settings</h1>
+            <p>Current value: <strong>${setting || '(not set)'}</strong></p>
+            <input id="input" type="text" value="${setting || ''}" placeholder="Enter value" />
+            <button id="save">Save</button>
+            <button id="close">Close</button>
+          </div>
+        `;
+
+        document.getElementById('save').addEventListener('click', async () => {
+          const val = document.getElementById('input').value;
+          await Risuai.setArgument('my_setting', val);
+          console.log('Setting saved:', val);
+        });
+
+        document.getElementById('close').addEventListener('click', () => {
+          Risuai.hideContainer();
+        });
+
+        await Risuai.showContainer('fullscreen');
+      },
+      '⚙️',
+      'html'
+    );
+
+    // Register a chat button
+    await Risuai.registerButton({
+      name: 'Show Character',
+      icon: '🛈',
+      iconType: 'html',
+      location: 'chat'
+    }, async () => {
+      const char = await Risuai.getCharacter();
+      console.log(`Character: ${char.name}`);
+    });
+
+    // Store last-run timestamp in synced plugin storage
+    await Risuai.pluginStorage.setItem('lastRun', Date.now().toString());
+
+    console.log('Plugin setup complete');
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```

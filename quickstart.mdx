@@ -1,80 +1,74 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Go from a fresh install to your first AI conversation in just a few minutes."
 ---
 
-## Get started in three steps
-
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+This guide walks you through the minimum steps needed to send your first message with Risuai.
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  Risuai does not provide its own AI — you need an API key from at least one AI provider. Popular choices include [OpenAI](https://platform.openai.com/), [Anthropic](https://www.anthropic.com/), and [Google Gemini](https://aistudio.google.com/). Most providers offer a free tier or trial credits to get started.
 </Note>
+
+<Steps>
+  <Step title="Open Risuai">
+    Launch the app using whichever method you installed:
+
+    - **Web** — visit [risuai.net](https://risuai.net)
+    - **Desktop** — open the **RisuAI** app
+    - **Docker / self-hosted** — open [http://localhost:6001](http://localhost:6001)
+
+    You will land on the main chat screen.
+  </Step>
+
+  <Step title="Open Settings">
+    Click the **Settings** (gear) icon in the sidebar or top navigation bar to open the settings panel.
+  </Step>
+
+  <Step title="Add an AI provider API key">
+    1. In Settings, navigate to the **AI** or **Model** section.
+    2. Select your provider (e.g. OpenAI, Claude, Gemini).
+    3. Paste your API key into the corresponding field.
+    4. Save or confirm the change.
+
+    <Tip>
+      If you do not have an API key yet, [OpenRouter](https://openrouter.ai/) is a convenient option — it provides unified access to many models with a single key, including free-tier models.
+    </Tip>
+  </Step>
+
+  <Step title="Create a character">
+    1. Click the **+** (New Character) button on the character list or home screen.
+    2. Give the character a **name** and optionally a **description** or **personality** prompt.
+    3. Save the character.
+
+    <Tip>
+      You can also import a pre-made character card (`.risum`, `.risup`, or `.charx` file) by dragging it onto the character list, skipping the manual creation step entirely.
+    </Tip>
+  </Step>
+
+  <Step title="Start a chat">
+    1. Click on your new character to open a chat window.
+    2. Type a message in the input box at the bottom of the screen.
+    3. Press **Enter** or click **Send**.
+
+    Risuai will send your message to the configured AI provider and stream the response back into the chat.
+
+    Congratulations — you are now chatting with AI through Risuai!
+  </Step>
+</Steps>
+
+## What to explore next
+
+<CardGroup cols={2}>
+  <Card title="Group Chats" icon="users" href="/features/chat">
+    Add multiple characters to a single conversation for collaborative storytelling.
+  </Card>
+  <Card title="Lorebook" icon="book" href="/features/lorebook">
+    Attach world info and lore entries to give your characters persistent memory and knowledge.
+  </Card>
+  <Card title="Plugins" icon="puzzle-piece" href="/plugins/overview">
+    Install community plugins to add new AI providers, UI features, and automations.
+  </Card>
+  <Card title="Themes" icon="palette" href="/customization/themes">
+    Switch between Classic, WaifuLike, and WaifuCut themes in Settings.
+  </Card>
+</CardGroup>

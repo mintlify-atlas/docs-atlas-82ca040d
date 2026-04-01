@@ -1,0 +1,613 @@
+---
+title: "UI"
+description: "Building plugin UIs with the iframe sandbox, SafeDocument, SafeElement, and UI registration APIs"
+---
+
+# UI
+
+Risuai plugins have access to two separate DOM contexts and a set of APIs for registering buttons and settings menu items into the Risuai interface.
+
+## Two DOM Contexts
+
+<Tabs>
+  <Tab title="Your Iframe DOM">
+    Your plugin runs inside a hidden `<iframe>`. The iframe's `document` object is the **standard DOM API** with no additional restrictions.
+
+    - Use it for your plugin's custom settings panels, modals, and UIs.
+    - No restrictions on element creation, attributes, or events.
+    - Hidden by default; call `Risuai.showContainer('fullscreen')` to make it visible.
+
+    ```javascript
+    // Standard DOM — no restrictions
+    const container = document.createElement('div');
+    const button = document.createElement('button');
+    button.textContent = 'Click Me!';
+    container.appendChild(button);
+    document.body.appendChild(container);
+    ```
+  </Tab>
+  <Tab title="Main App DOM">
+    Access Risuai's main application DOM via `Risuai.getRootDocument()`, which returns a `SafeDocument` wrapper.
+
+    - All access goes through `SafeElement` wrappers — not standard `HTMLElement`.
+    - Subject to security restrictions (attribute prefix, event type allowlist, HTML sanitization).
+    - Additional restrictions may be added in future versions.
+
+    ```javascript
+    const rootDoc = await Risuai.getRootDocument();
+    const chatArea = await rootDoc.querySelector('.chat-container');
+    if (chatArea) {
+      const badge = await rootDoc.createElement('div');
+      await badge.setTextContent('Plugin Active');
+      await chatArea.appendChild(badge);
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+Prefer building custom UIs inside your iframe using standard DOM APIs, and use `registerSetting()`/`registerButton()` to hook into Risuai's native UI. Only access the main document via `getRootDocument()` when strictly necessary.
+</Tip>
+
+---
+
+## Showing and Hiding the Plugin Container
+
+### `showContainer(mode)`
+
+Makes the plugin's iframe visible to the user.
+
+```typescript
+showContainer(mode: 'fullscreen'): Promise<void>
+```
+
+<ParamField body="mode" type="'fullscreen'" required>
+  Currently only `'fullscreen'` is supported. When shown in fullscreen mode the iframe is:
+  - Moved to `document.body`
+  - Positioned fixed at `(0, 0)`
+  - Sized to `100vw` / `100vh`
+  - Given `z-index: 1000`
+  - Border removed
+</ParamField>
+
+```javascript
+async function openSettings() {
+  document.body.innerHTML = `
+    <div style="padding: 20px; background: #1e1e1e; color: white;">
+      <h1>My Plugin Settings</h1>
+      <button id="close-btn">Close</button>
+    </div>
+  `;
+  document.getElementById('close-btn').addEventListener('click', () => {
+    Risuai.hideContainer();
+  });
+  await Risuai.showContainer('fullscreen');
+}
+```
+
+---
+
+### `hideContainer()`
+
+Hides the plugin's iframe.
+
+```typescript
+hideContainer(): Promise<void>
+```
+
+```javascript
+await Risuai.hideContainer();
+```
+
+---
+
+## SafeDocument API
+
+`SafeDocument` is the secure wrapper returned by `Risuai.getRootDocument()`. It extends `SafeElement` with two document-specific creation methods.
+
+### `createElement(tagName)`
+
+Creates an element in the main document. Only whitelisted HTML tags are allowed; unknown tags produce a `<div>`.
+
+```typescript
+createElement(tagName: string): SafeElement
+```
+
+<ParamField body="tagName" type="string" required>
+  An HTML tag name. Non-whitelisted tags silently fall back to `div`.
+</ParamField>
+
+```javascript
+const doc = await Risuai.getRootDocument();
+const div    = await doc.createElement('div');     // <div>
+const button = await doc.createElement('button');  // <button>
+const span   = await doc.createElement('span');    // <span>
+const custom = await doc.createElement('x-thing'); // Creates <div> instead
+```
+
+---
+
+### `createAnchorElement(href)`
+
+Creates an `<a>` element with URL validation. Only `http://` and `https://` URLs are accepted; any other protocol defaults to `href="#"`.
+
+```typescript
+createAnchorElement(href: string): SafeElement
+```
+
+<ParamField body="href" type="string" required>
+  URL for the anchor. Must use `http` or `https` protocol.
+</ParamField>
+
+```javascript
+const doc = await Risuai.getRootDocument();
+const link    = await doc.createAnchorElement('https://example.com'); // href = "https://example.com"
+const badLink = await doc.createAnchorElement('javascript:alert()');  // href = "#"
+```
+
+---
+
+### `querySelector(selector)` / `querySelectorAll(selector)`
+
+Query elements in the main document using CSS selectors.
+
+```typescript
+querySelector(selector: string): Promise<SafeElement | null>
+querySelectorAll(selector: string): Promise<SafeElement[]>
+```
+
+```javascript
+const doc = await Risuai.getRootDocument();
+const first = await doc.querySelector('.chat-container');
+const all   = await doc.querySelectorAll('.message');
+```
+
+---
+
+## SafeElement API
+
+`SafeElement` wraps every DOM element in the main document. All its methods are `async` and return Promises.
+
+### Text Content
+
+```typescript
+setTextContent(value: string): Promise<void>
+setInnerText(value: string): Promise<void>
+textContent(): Promise<string | null>
+innerText(): Promise<string>
+```
+
+```javascript
+await element.setTextContent('Hello World');
+const text = await element.textContent();
+```
+
+---
+
+### HTML Content
+
+All HTML set through `SafeElement` is automatically sanitized with **DOMPurify**. Script tags and dangerous attributes are stripped.
+
+```typescript
+setInnerHTML(value: string): Promise<void>
+getInnerHTML(): Promise<string>
+setOuterHTML(value: string): Promise<void>
+getOuterHTML(): Promise<string>
+```
+
+```javascript
+// Safe HTML is inserted as-is
+await element.setInnerHTML('<div class="message"><strong>Hello!</strong></div>');
+
+// Scripts are silently removed
+await element.setInnerHTML('<script>alert("XSS")</script>'); // results in empty element
+
+const html = await element.getInnerHTML();
+```
+
+---
+
+### Attributes
+
+<Warning>
+**Only `x-` prefixed custom attributes are allowed.** Attempting to get or set any other attribute (e.g., `onclick`, `href`, `id`) throws an error. Use dedicated style/class methods for standard properties.
+</Warning>
+
+```typescript
+setAttribute(name: string, value: string): Promise<void>  // name must start with "x-"
+getAttribute(name: string): Promise<string | null>         // name must start with "x-"
+```
+
+```javascript
+// Allowed
+await element.setAttribute('x-plugin-id', 'my-id');
+const id = await element.getAttribute('x-plugin-id');
+
+// Will throw an error
+await element.setAttribute('onclick', 'alert()'); // Error!
+await element.setAttribute('href', 'javascript:...'); // Error!
+```
+
+---
+
+### Styling
+
+```typescript
+setStyle(property: string, value: string): Promise<void>
+getStyle(property: string): Promise<string>
+setStyleAttribute(value: string): Promise<void>
+getStyleAttribute(): Promise<string>
+```
+
+```javascript
+// Individual CSS properties
+await element.setStyle('color', 'blue');
+await element.setStyle('fontSize', '16px');
+const color = await element.getStyle('color');
+
+// Full style attribute string
+await element.setStyleAttribute('color: red; font-size: 14px; margin: 8px;');
+const styleStr = await element.getStyleAttribute();
+```
+
+---
+
+### CSS Classes
+
+```typescript
+addClass(className: string): Promise<void>
+removeClass(className: string): Promise<void>
+setClassName(className: string): Promise<void>
+getClassName(): Promise<string>
+hasClass(className: string): Promise<boolean>
+```
+
+```javascript
+await element.addClass('active');
+await element.removeClass('inactive');
+await element.setClassName('container active highlighted');
+const className = await element.getClassName();
+const isActive  = await element.hasClass('active'); // true
+```
+
+---
+
+### Tree Manipulation
+
+```typescript
+appendChild(child: SafeElement): Promise<void>
+removeChild(child: SafeElement): Promise<void>
+prepend(child: SafeElement): Promise<void>
+remove(): Promise<void>
+replaceChild(newChild: SafeElement, oldChild: SafeElement): Promise<void>
+replaceWith(newElement: SafeElement): Promise<void>
+cloneNode(deep?: boolean): Promise<SafeElement>
+```
+
+```javascript
+const doc = await Risuai.getRootDocument();
+const wrapper = await doc.createElement('div');
+const child   = await doc.createElement('span');
+
+await wrapper.appendChild(child);
+await wrapper.prepend(await doc.createElement('p')); // prepend a new <p>
+await child.remove();
+
+// Deep clone
+const copy = await wrapper.cloneNode(true);
+```
+
+---
+
+### Querying and Traversal
+
+```typescript
+querySelector(selector: string): Promise<SafeElement | null>
+querySelectorAll(selector: string): Promise<SafeElement[]>
+getElementById(id: string): Promise<SafeElement | null>
+getElementsByClassName(className: string): Promise<SafeElement[]>
+getChildren(): Promise<SafeElement[]>
+getParent(): Promise<SafeElement | null>
+matches(selector: string): Promise<boolean>
+```
+
+```javascript
+const buttons  = await element.querySelectorAll('.btn');
+const first    = await element.querySelector('.btn');
+const byId     = await element.getElementById('submit');
+const byClass  = await element.getElementsByClassName('message');
+const children = await element.getChildren();
+const parent   = await element.getParent();
+const matched  = await element.matches('.active'); // boolean
+```
+
+---
+
+### Events
+
+Event listeners return a unique string ID. Use this ID to remove the listener later.
+
+```typescript
+addEventListener(
+  type: string,
+  listener: (event: any) => void,
+  options?: boolean | AddEventListenerOptions
+): Promise<string>
+
+removeEventListener(
+  type: string,
+  id: string,
+  options?: boolean | EventListenerOptions
+): Promise<void>
+```
+
+<Expandable title="Allowed event types">
+
+**Allowed (no delay):**
+- Mouse: `click`, `dblclick`, `contextmenu`, `mousedown`, `mouseup`, `mousemove`, `mouseover`, `mouseleave`
+- Pointer: `pointercancel`, `pointerdown`, `pointerenter`, `pointerleave`, `pointermove`, `pointerout`, `pointerover`, `pointerup`
+- Scroll: `scroll`, `scrollend`
+
+**Allowed (random delay for anti-fingerprinting):**
+- Keyboard: `keydown`, `keyup`, `keypress` — delayed by a random number of milliseconds to prevent timing-based fingerprinting attacks.
+
+**All other event types are blocked.**
+
+</Expandable>
+
+```javascript
+// Add listener — store the returned ID
+const listenerId = await element.addEventListener('click', async (event) => {
+  console.log('Element clicked!');
+});
+
+// Remove by ID
+await element.removeEventListener('click', listenerId);
+```
+
+```javascript
+// Best practice: track all listener IDs for cleanup
+const listeners = [];
+
+listeners.push(await element.addEventListener('click', handler));
+listeners.push(await element.addEventListener('mouseover', hoverHandler));
+
+// On unload, remove all
+await Risuai.onUnload(async () => {
+  for (const id of listeners) {
+    await element.removeEventListener('click', id);
+  }
+});
+```
+
+---
+
+### Dimensions
+
+```typescript
+clientHeight(): Promise<number>
+clientWidth(): Promise<number>
+clientTop(): Promise<number>
+clientLeft(): Promise<number>
+getBoundingClientRect(): Promise<DOMRect>
+getClientRects(): Promise<DOMRectList>
+```
+
+```javascript
+const height = await element.clientHeight();
+const width  = await element.clientWidth();
+const rect   = await element.getBoundingClientRect();
+console.log(rect.top, rect.left, rect.width, rect.height);
+```
+
+---
+
+### Node Information
+
+```typescript
+nodeName(): Promise<string>  // e.g. "DIV", "BUTTON"
+nodeType(): Promise<number>  // 1 = ELEMENT_NODE
+```
+
+---
+
+### Other Methods
+
+```typescript
+focus(): Promise<void>
+scrollIntoView(options?: boolean | ScrollIntoViewOptions): Promise<void>
+```
+
+```javascript
+await inputEl.focus();
+await element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+```
+
+---
+
+## SafeMutationObserver
+
+Monitor changes to the main document DOM using the safe mutation observer.
+
+### `createMutationObserver(callback)`
+
+```typescript
+Risuai.createMutationObserver(callback: SafeMutationCallback): Promise<SafeMutationObserver>
+```
+
+<ParamField body="callback" type="(mutations: SafeClassArray<SafeMutationRecord>) => void" required>
+  Called whenever observed DOM changes occur. Receives a `SafeClassArray` of `SafeMutationRecord` objects.
+</ParamField>
+
+### `observer.observe(element, options)`
+
+```typescript
+observe(element: SafeElement, options: MutationObserverInit): Promise<void>
+```
+
+### `SafeMutationRecord` methods
+
+```typescript
+getType(): Promise<string>                            // e.g. "childList", "attributes"
+getTarget(): Promise<SafeElement>                     // the modified element
+getAddedNodes(): Promise<SafeClassArray<SafeElement>> // nodes added in this mutation
+```
+
+### Example
+
+```javascript
+const observer = await Risuai.createMutationObserver(async (mutations) => {
+  const mutationArray = await Risuai.unwarpSafeArray(mutations);
+  for (const mutation of mutationArray) {
+    console.log(`Type: ${await mutation.getType()}`);
+
+    const target = await mutation.getTarget();
+    const addedNodes = await Risuai.unwarpSafeArray(await mutation.getAddedNodes());
+    for (const node of addedNodes) {
+      console.log(`Added: ${await node.nodeName()}`);
+    }
+  }
+});
+
+const rootDoc = await Risuai.getRootDocument();
+const body = await rootDoc.querySelector('body');
+await observer.observe(body, {
+  childList: true,
+  subtree: true,
+  attributes: true
+});
+```
+
+---
+
+## Registering UI Elements
+
+Add native UI elements to Risuai without manipulating the main DOM directly.
+
+### `registerSetting(name, callback, icon?, iconType?, id?)`
+
+Adds an item to the Risuai settings menu.
+
+```typescript
+registerSetting(
+  name: string,
+  callback: () => void | Promise<void>,
+  icon?: string,
+  iconType?: 'html' | 'img' | 'none',
+  id?: string
+): Promise<UIPartResponse>
+```
+
+<ParamField body="name" type="string" required>
+  Display name shown in the settings menu.
+</ParamField>
+
+<ParamField body="callback" type="() => void | Promise<void>" required>
+  Called when the user clicks the menu item.
+</ParamField>
+
+<ParamField body="icon" type="string">
+  Icon content — an SVG/HTML string (`'html'`), an image URL (`'img'`), or omit (`'none'`).
+</ParamField>
+
+<ParamField body="iconType" type="'html' | 'img' | 'none'">
+  How to interpret the `icon` value.
+</ParamField>
+
+<ParamField body="id" type="string">
+  Optional stable ID. If an entry with this ID already exists, it is replaced in-place, preserving its position in the menu.
+</ParamField>
+
+<ResponseField name="returns" type="UIPartResponse">
+  `{ id: string }` — store this to unregister later.
+</ResponseField>
+
+```javascript
+const setting = await Risuai.registerSetting(
+  'My Plugin Settings',
+  async () => {
+    // Build UI in iframe, then show it
+    document.body.innerHTML = '<h1>Settings</h1>';
+    await Risuai.showContainer('fullscreen');
+  },
+  '<svg width="24" height="24">...</svg>',
+  'html'
+);
+```
+
+---
+
+### `registerButton(arg, callback)`
+
+Adds a floating action button, a chat toolbar button, or a hamburger menu item.
+
+```typescript
+registerButton(
+  arg: {
+    name: string;
+    icon: string;
+    iconType: 'html' | 'img' | 'none';
+    location?: 'action' | 'chat' | 'hamburger';
+    id?: string;
+  },
+  callback: () => void
+): Promise<UIPartResponse>
+```
+
+<ParamField body="arg.name" type="string" required>
+  Display name for the button.
+</ParamField>
+
+<ParamField body="arg.icon" type="string" required>
+  Icon content or URL.
+</ParamField>
+
+<ParamField body="arg.iconType" type="'html' | 'img' | 'none'" required>
+  How to interpret the icon.
+</ParamField>
+
+<ParamField body="arg.location" type="'action' | 'chat' | 'hamburger'">
+  Where to show the button. Ignored when replacing an existing button by `id`. Defaults to `'action'`.
+</ParamField>
+
+<ParamField body="arg.id" type="string">
+  Optional stable ID. If a button with this ID already exists, it is replaced in-place.
+</ParamField>
+
+<ParamField body="callback" type="() => void" required>
+  Called when the button is clicked.
+</ParamField>
+
+```javascript
+const btn = await Risuai.registerButton({
+  name: 'Quick Action',
+  icon: 'https://example.com/icon.png',
+  iconType: 'img',
+  location: 'action',
+  id: 'my-plugin-quick-action'
+}, async () => {
+  const char = await Risuai.getCharacter();
+  console.log(`Current character: ${char.name}`);
+});
+```
+
+---
+
+### `unregisterUIPart(id)`
+
+Removes a previously registered settings item or button.
+
+```typescript
+unregisterUIPart(id: string): Promise<void>
+```
+
+<ParamField body="id" type="string" required>
+  The `id` returned by `registerSetting()` or `registerButton()`.
+</ParamField>
+
+```javascript
+const btn = await Risuai.registerButton({ name: 'Temp Button', icon: '🔥', iconType: 'html', location: 'action' }, handler);
+
+// Later, remove it
+await Risuai.unregisterUIPart(btn.id);
+```

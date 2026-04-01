@@ -1,0 +1,372 @@
+---
+title: "Getting started with plugins"
+description: "Set up your development environment, import your first plugin, and write a working Risuai plugin from scratch."
+---
+
+## Prerequisites
+
+- Basic familiarity with **JavaScript** (or TypeScript). You do not need to know Svelte or any framework — plugins are plain JS files.
+- A running instance of Risuai (web, desktop, or self-hosted).
+- A text editor. [Visual Studio Code](https://code.visualstudio.com/) is recommended for the TypeScript template's IntelliSense support.
+
+## Setting up your environment
+
+<Steps>
+  <Step title="Download the TypeScript template">
+    The TypeScript template gives you the full API type definitions (`risuai.d.ts`) and an editor setup that provides autocompletion and type checking for every `Risuai.*` method.
+
+    In Risuai, open **Plugin Settings** → click the **`</>`** menu → **Download plugin template**.
+
+    The downloaded folder contains:
+    - `plugin.ts` — starter plugin file with metadata and the async IIFE skeleton
+    - `risuai.d.ts` — complete API type definitions for API v3.0
+    - `tsconfig.json` — TypeScript configuration
+  </Step>
+  <Step title="Open the folder in VS Code">
+    Open the template folder directly in VS Code. The `risuai.d.ts` file is automatically picked up, so you get IntelliSense for `Risuai.*`, `SafeElement`, `SafeDocument`, and all other API types as you type.
+  </Step>
+  <Step title="Install a TypeScript compiler (optional)">
+    If you want to write in TypeScript, install a compiler so you can build a `.js` output to import into Risuai:
+
+    ```bash
+    npm install -g typescript
+    ```
+
+    Then compile with:
+
+    ```bash
+    tsc
+    ```
+
+    The output file path is configured in `tsconfig.json`. If you prefer to write plain JavaScript, you can skip this step and edit the `.js` file directly.
+  </Step>
+</Steps>
+
+## Importing a plugin
+
+<Steps>
+  <Step title="Open Plugin Settings">
+    In the Risuai sidebar or settings menu, navigate to **Plugin Settings**.
+  </Step>
+  <Step title="Import your plugin file">
+    Click **Import Plugin** and select your compiled `.js` file. Risuai parses the metadata comments from the file header and registers the plugin.
+  </Step>
+  <Step title="Configure arguments">
+    If your plugin declares `//@arg` fields, a settings panel appears where you can fill them in (API keys, options, etc.).
+  </Step>
+  <Step title="Verify it loaded">
+    Open the browser console (or Risuai's log viewer). A successful `console.log` from inside your plugin appears prefixed with `[Risuai Plugin: YourPluginName]`.
+  </Step>
+</Steps>
+
+## Using Hot Reload
+
+Importing a file manually every time you make a change is slow. If your browser supports local file access, use **Hot Reload** to have Risuai watch your file and reload it automatically on save.
+
+<Steps>
+  <Step title="Open the developer menu">
+    In **Plugin Settings**, click the **`</>`** menu.
+  </Step>
+  <Step title="Import with Hot Reload">
+    Select **Import plugin with hot reload** and choose your `.js` file. Risuai will watch the file and reload the plugin automatically each time you save.
+  </Step>
+</Steps>
+
+<Note>
+Hot Reload requires the browser to have permission to read local files. This is available in most desktop browsers but may not work in sandboxed mobile environments or certain browser configurations.
+</Note>
+
+## The golden rule: everything is async
+
+<Warning>
+**ALL `Risuai.*` methods return Promises.** This is the single most common source of bugs in Risuai plugins.
+
+Because plugins communicate with the main application via `postMessage` across the iframe boundary, every call — including ones that seem instantaneous — is asynchronous. Forgetting `await` gives you a `Promise` object instead of the actual value, which will silently produce wrong behavior.
+</Warning>
+
+```javascript
+// Wrong — char is a Promise, not a character object
+const char = Risuai.getCharacter();
+console.log(char.name); // undefined
+
+// Correct
+const char = await Risuai.getCharacter();
+console.log(char.name); // "Alice"
+```
+
+This rule applies to **every** `Risuai.*` call:
+
+```javascript
+// All of these need await
+const char       = await Risuai.getCharacter();
+const rootDoc    = await Risuai.getRootDocument();
+const apiKey     = await Risuai.getArgument('api_key');
+const pref       = await Risuai.pluginStorage.getItem('theme');
+const element    = await rootDoc.querySelector('.chat-area');
+await element.setStyle('color', 'red');
+```
+
+## Your first plugin
+
+The plugin below adds a floating action button that, when clicked, shows a panel in your plugin's iframe displaying the current character's name and description.
+
+<CodeGroup>
+
+```javascript JavaScript
+//@name my_first_plugin
+//@display-name My First Plugin
+//@api 3.0
+//@version 1.0.0
+
+(async () => {
+  try {
+
+    // Register a floating action button in the chat toolbar
+    await Risuai.registerButton({
+      name: 'Show Character',
+      icon: '🛈',
+      iconType: 'html',
+      location: 'action'
+    }, async () => {
+      // Fetch the current character — always await!
+      const char = await Risuai.getCharacter();
+
+      // Build UI inside the plugin iframe using standard DOM APIs
+      document.body.innerHTML = `
+        <div style="
+          padding: 24px;
+          background: #1e1e2e;
+          color: #cdd6f4;
+          font-family: sans-serif;
+          height: 100vh;
+          box-sizing: border-box;
+        ">
+          <h1 style="margin-top: 0">${char.name}</h1>
+          <p>${char.description || 'No description set.'}</p>
+          <button id="close-btn" style="
+            margin-top: 16px;
+            padding: 8px 16px;
+            cursor: pointer;
+          ">Close</button>
+        </div>
+      `;
+
+      // Standard DOM event listener — no await needed inside the iframe
+      document.getElementById('close-btn').addEventListener('click', async () => {
+        await Risuai.hideContainer();
+      });
+
+      // Show the iframe in fullscreen
+      await Risuai.showContainer('fullscreen');
+    });
+
+    console.log('My First Plugin ready');
+
+  } catch (error) {
+    console.log(`Error: ${error.message}`);
+  }
+})();
+```
+
+```typescript TypeScript
+//@name my_first_plugin
+//@display-name My First Plugin
+//@api 3.0
+//@version 1.0.0
+
+(async () => {
+  try {
+
+    // Register a floating action button in the chat toolbar
+    await Risuai.registerButton({
+      name: 'Show Character',
+      icon: '🛈',
+      iconType: 'html',
+      location: 'action'
+    }, async () => {
+      // Fetch the current character — always await!
+      const char = await Risuai.getCharacter();
+
+      // Build UI inside the plugin iframe using standard DOM APIs
+      document.body.innerHTML = `
+        <div style="
+          padding: 24px;
+          background: #1e1e2e;
+          color: #cdd6f4;
+          font-family: sans-serif;
+          height: 100vh;
+          box-sizing: border-box;
+        ">
+          <h1 style="margin-top: 0">${char.name}</h1>
+          <p>${char.description || 'No description set.'}</p>
+          <button id="close-btn" style="
+            margin-top: 16px;
+            padding: 8px 16px;
+            cursor: pointer;
+          ">Close</button>
+        </div>
+      `;
+
+      // Standard DOM event listener — no await needed inside the iframe
+      (document.getElementById('close-btn') as HTMLButtonElement)
+        .addEventListener('click', async () => {
+          await Risuai.hideContainer();
+        });
+
+      // Show the iframe in fullscreen
+      await Risuai.showContainer('fullscreen');
+    });
+
+    console.log('My First Plugin ready');
+
+  } catch (error) {
+    console.log(`Error: ${(error as Error).message}`);
+  }
+})();
+```
+
+</CodeGroup>
+
+Walk through what this plugin does:
+
+1. **`registerButton`** — adds a `🛈` button to the action toolbar in the chat view. The callback is called whenever the user clicks it.
+2. **`await Risuai.getCharacter()`** — fetches the currently active character object. Note the `await`.
+3. **`document.body.innerHTML = ...`** — builds the panel HTML directly in the plugin's own iframe `document`. This is the standard DOM API with no restrictions.
+4. **`document.getElementById('close-btn').addEventListener`** — attaches a click handler using the normal browser API. Inside the iframe you do not need `await` for standard DOM operations.
+5. **`await Risuai.showContainer('fullscreen')`** — makes the iframe visible, filling the entire screen. `await Risuai.hideContainer()` dismisses it.
+
+## Best practices
+
+**Always wrap in `try/catch`**
+
+If your initialization code throws and there is no `try/catch`, the plugin will silently fail with no useful error message in the console.
+
+```javascript
+(async () => {
+  try {
+    // your code
+  } catch (error) {
+    console.log(`Plugin error: ${error.message}`);
+  }
+})();
+```
+
+**Clean up on unload**
+
+If your plugin registers event listeners or intervals, clean them up when the plugin is unloaded to avoid memory leaks:
+
+```javascript
+const listenerIds = [];
+
+const element = await rootDoc.querySelector('.some-element');
+listenerIds.push(await element.addEventListener('click', handler));
+
+await Risuai.onUnload(async () => {
+  for (const id of listenerIds) {
+    await element.removeEventListener('click', id);
+  }
+});
+```
+
+**Use `pluginStorage` for preferences**
+
+Data stored in `Risuai.pluginStorage` is tied to the current save file and syncs across devices. Use it for user preferences and plugin state. Use `Risuai.safeLocalStorage` only for device-specific data.
+
+```javascript
+// Persists and syncs with the save file
+await Risuai.pluginStorage.setItem('theme', 'dark');
+
+// Stays on this device only
+await Risuai.safeLocalStorage.setItem('device_id', 'abc123');
+```
+
+**Request permissions before accessing sensitive APIs**
+
+Some APIs (database access, fetch logs, main DOM access, replacers) require the user to grant permission first:
+
+```javascript
+const granted = await Risuai.requestPluginPermission('db');
+if (!granted) {
+  console.log('Database access denied');
+  return;
+}
+const db = await Risuai.getDatabase();
+```
+
+Available permission strings: `'fetchLogs'`, `'db'`, `'mainDom'`, `'replacer'`.
+
+## Common errors
+
+<AccordionGroup>
+  <Accordion title="API calls return undefined or a Promise object">
+    You forgot `await`. Every `Risuai.*` method returns a Promise.
+
+    ```javascript
+    // Wrong
+    const char = Risuai.getCharacter();
+    console.log(char.name); // undefined
+
+    // Correct
+    const char = await Risuai.getCharacter();
+    console.log(char.name); // "Alice"
+    ```
+  </Accordion>
+
+  <Accordion title="setAttribute throws an error on main-document elements">
+    Main-document elements only allow `x-` prefixed custom attributes. Use dedicated methods for styling and content.
+
+    ```javascript
+    // Wrong — throws an error
+    await element.setAttribute('onclick', 'handler()');
+
+    // Correct — use x- prefix for custom data
+    await element.setAttribute('x-plugin-id', 'my-id');
+
+    // Correct — use dedicated methods for everything else
+    await element.setStyle('color', 'red');
+    await element.setInnerHTML('<span>content</span>');
+    ```
+  </Accordion>
+
+  <Accordion title="Script tags are stripped from HTML">
+    This is intentional. All HTML passed to `setInnerHTML`/`setOuterHTML` on main-document elements is sanitized by DOMPurify. `<script>` tags are always removed. Use `addEventListener` instead.
+
+    ```javascript
+    // Won't work — script is removed
+    await element.setInnerHTML('<script>doSomething()</script>');
+
+    // Correct — attach event listeners programmatically
+    const btn = await rootDoc.createElement('button');
+    await btn.setTextContent('Click me');
+    await btn.addEventListener('click', async () => {
+      doSomething();
+    });
+    ```
+  </Accordion>
+
+  <Accordion title="Event listeners on main-document elements don't fire">
+    `addEventListener` on `SafeElement` is async and returns a listener ID — you must `await` it. Also make sure you are using a supported event type.
+
+    ```javascript
+    // Wrong — listener may not register
+    element.addEventListener('click', handler);
+
+    // Correct
+    const listenerId = await element.addEventListener('click', async (event) => {
+      console.log('clicked');
+    });
+    ```
+  </Accordion>
+
+  <Accordion title="Changes to the database are not saved">
+    Reading the database does not automatically persist modifications. You must call `setDatabase` or `setDatabaseLite` after making changes.
+
+    ```javascript
+    const db = await Risuai.getDatabase(['characters']);
+    db.characters.push(newCharacter);
+
+    // Must call this — otherwise changes are lost
+    await Risuai.setDatabase(db);
+    ```
+  </Accordion>
+</AccordionGroup>

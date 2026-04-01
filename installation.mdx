@@ -1,0 +1,145 @@
+---
+title: "Installation"
+description: "Install Risuai on the web, as a desktop app, or self-host it with Docker or a Node.js server."
+---
+
+Risuai can be used in several ways. Choose the method that best fits your needs.
+
+<Tabs>
+  <Tab title="Web (Recommended)">
+    No installation required. Visit **[risuai.net](https://risuai.net)** in any modern browser and start chatting immediately.
+
+    <Tip>
+      The web version is the easiest way to get started and always runs the latest release. Your data is stored locally in the browser.
+    </Tip>
+  </Tab>
+
+  <Tab title="Desktop App">
+    Download the native desktop app from the [GitHub Releases page](https://github.com/kwaroran/Risuai/releases).
+
+    <Tabs>
+      <Tab title="Windows">
+        <Steps>
+          <Step title="Download the installer">
+            From the [latest release](https://github.com/kwaroran/Risuai/releases), download the `.exe` (NSIS installer) file.
+          </Step>
+          <Step title="Run the installer">
+            Double-click the downloaded `.exe` and follow the setup wizard.
+          </Step>
+          <Step title="Launch Risuai">
+            Open **RisuAI** from the Start menu or desktop shortcut.
+          </Step>
+        </Steps>
+      </Tab>
+
+      <Tab title="macOS">
+        <Steps>
+          <Step title="Download the package">
+            From the [latest release](https://github.com/kwaroran/Risuai/releases), download the `.dmg` or `.app` file.
+          </Step>
+          <Step title="Install the app">
+            Open the `.dmg`, drag **RisuAI** into your Applications folder, then eject the disk image.
+          </Step>
+          <Step title="Launch Risuai">
+            Open **RisuAI** from Launchpad or the Applications folder.
+
+            <Note>
+              On first launch macOS may show a security warning. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
+            </Note>
+          </Step>
+        </Steps>
+      </Tab>
+
+      <Tab title="Linux">
+        <Steps>
+          <Step title="Download a package">
+            From the [latest release](https://github.com/kwaroran/Risuai/releases), pick the format that matches your distribution:
+
+            | Package | Distributions |
+            |---------|--------------|
+            | `.deb`  | Debian, Ubuntu, Pop!_OS |
+            | `.rpm`  | Fedora, openSUSE, RHEL |
+            | `.AppImage` | Any distribution |
+          </Step>
+          <Step title="Install or run">
+            <CodeGroup>
+              ```bash Debian / Ubuntu
+              sudo dpkg -i risuai_*.deb
+              ```
+
+              ```bash Fedora / openSUSE
+              sudo rpm -i risuai-*.rpm
+              ```
+
+              ```bash AppImage
+              chmod +x RisuAI_*.AppImage
+              ./RisuAI_*.AppImage
+              ```
+            </CodeGroup>
+          </Step>
+          <Step title="Launch Risuai">
+            Open **RisuAI** from your application launcher, or run `risuai` in a terminal (deb/rpm installs).
+          </Step>
+        </Steps>
+      </Tab>
+    </Tabs>
+  </Tab>
+
+  <Tab title="Docker">
+    Run Risuai as a container — ideal for home servers or web hosting scenarios.
+
+    <Steps>
+      <Step title="Run the container">
+        Execute the following command. It fetches the official `docker-compose.yml` and starts the container in detached mode.
+
+        ```bash
+        curl -L https://raw.githubusercontent.com/kwaroran/Risuai/refs/heads/main/docker-compose.yml | docker compose -f - up -d
+        ```
+
+        The container image is pulled from `ghcr.io/kwaroran/risuai:latest` and your save data is persisted in a Docker volume named `risuai-save`.
+      </Step>
+      <Step title="Open Risuai">
+        Navigate to [http://localhost:6001](http://localhost:6001) in your browser.
+      </Step>
+    </Steps>
+
+    <Tip>
+      To update to a newer image, run `docker compose pull` followed by the same command above to recreate the container.
+    </Tip>
+  </Tab>
+
+  <Tab title="Node.js Server">
+    The Node.js server lets you self-host Risuai for private, remote access without the official servers.
+
+    <Warning>
+      The Node.js server may be deprecated in a future release. A replacement server based on the [Hono](https://hono.dev/) framework (supporting Node.js, Deno, Cloudflare Workers, and Vercel Edge) is in development.
+    </Warning>
+
+    <Steps>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/kwaroran/Risuai.git
+        cd Risuai
+        ```
+      </Step>
+      <Step title="Install dependencies">
+        ```bash
+        pnpm install
+        ```
+      </Step>
+      <Step title="Build the site">
+        ```bash
+        pnpm buildsite
+        ```
+      </Step>
+      <Step title="Start the Node server">
+        ```bash
+        node server/node/server.cjs
+        ```
+      </Step>
+      <Step title="Open Risuai">
+        Open the URL printed by the server (default `http://localhost:6001`) in your browser.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>

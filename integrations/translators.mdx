@@ -1,0 +1,201 @@
+---
+title: "Translators"
+description: "Automatically translate AI input, output, or both with built-in translation backends including local offline translation."
+---
+
+## Overview
+
+Risuai's built-in translation system lets you chat in your native language while the AI responds in its preferred language — or vice versa. Translation can be applied to your **input** (what you type), the AI's **output** (what it responds), or **both directions simultaneously**.
+
+This is especially useful for:
+- Roleplaying with models fine-tuned in Japanese, Korean, or Chinese without knowing those languages.
+- Keeping the AI in a non-English creative style while reading responses in English.
+- Working around models that produce better output in a specific language.
+
+---
+
+## Enabling translation
+
+<Steps>
+  <Step title="Open Settings">
+    Click the gear icon to open **Settings**, then navigate to the **Translator** tab.
+  </Step>
+  <Step title="Choose a translation backend">
+    Select one of the available translation methods from the **Translator Type** dropdown (see [backends](#translation-backends) below).
+  </Step>
+  <Step title="Set your target language">
+    Set the **Target Language** to the language you want to read responses in (e.g. `en` for English, `ja` for Japanese).
+  </Step>
+  <Step title="Set the input language">
+    Set the **Input Language** to the language the AI expects to receive (e.g. `en` if the model was trained on English data).
+  </Step>
+  <Step title="Enable translation directions">
+    Toggle **Translate Input** and/or **Translate Output** as needed.
+  </Step>
+</Steps>
+
+---
+
+## Translation direction
+
+| Direction | What it does |
+|---|---|
+| **Input translation** | Translates your typed messages before sending them to the AI |
+| **Output translation** | Translates the AI's responses before displaying them to you |
+| **Both** | Enable both toggles for fully bidirectional translation |
+
+<Tip>
+  If you are using a Japanese-focused model (e.g. NovelList), Risuai automatically uses `ja` as the source language when the target is detected as English — no manual configuration needed.
+</Tip>
+
+---
+
+## Translation backends
+
+<Tabs>
+  <Tab title="Google Translate">
+    ### Google Translate (default)
+
+    The default backend uses the Google Translate public API (`translate.googleapis.com`). No API key is required.
+
+    **Limitations:** Subject to rate limits and potential blocking from browser environments. On the desktop app and Node server, Risuai can use a higher-quality scraping method via `translate.google.com/m`.
+
+    **Configuration:** No setup needed — select **Google** in the Translator Type dropdown.
+
+    <Note>
+      Enable **Use Experimental Google Translator** in settings to use the higher-quality scrape method when running on desktop or the Node server.
+    </Note>
+  </Tab>
+
+  <Tab title="DeepL">
+    ### DeepL
+
+    [DeepL](https://deepl.com) provides high-quality neural machine translation with excellent results for European languages.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Get a DeepL API key">
+        Sign up at [deepl.com/pro-api](https://www.deepl.com/pro-api) (a free tier is available).
+      </Step>
+      <Step title="Select DeepL in settings">
+        In **Settings → Translator**, choose **DeepL** as the translator type.
+      </Step>
+      <Step title="Enter your API key">
+        Paste your DeepL auth key into the **DeepL API Key** field. Toggle **Free API** if you are using the free tier endpoint.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="DeepLX">
+    ### DeepLX (self-hosted)
+
+    [DeepLX](https://github.com/OwO-Network/DeepLX) is a self-hosted, unofficial DeepL proxy that can be run locally for free usage without API rate limits.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Run DeepLX locally">
+        Follow the DeepLX project instructions to start the proxy server. By default it listens at `http://localhost:1188/translate`.
+      </Step>
+      <Step title="Select DeepLX in settings">
+        In **Settings → Translator**, choose **DeepLX**.
+      </Step>
+      <Step title="Configure the URL and token">
+        Set the **DeepLX URL** (default: `http://localhost:1188`). If your instance requires an auth token, enter it in the **DeepLX Token** field.
+      </Step>
+    </Steps>
+
+    <Note>
+      Risuai automatically adds rate-limiting delays between DeepLX requests to avoid overloading the server. You can disable this with the **No Wait For Translate** setting.
+    </Note>
+  </Tab>
+
+  <Tab title="LLM Translation">
+    ### LLM (AI-powered translation)
+
+    Use your configured AI model as the translator. This produces high-quality, context-aware translations and can follow character-specific translation notes.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Select LLM in settings">
+        In **Settings → Translator**, choose **LLM** as the translator type.
+      </Step>
+      <Step title="(Optional) Customize the translation prompt">
+        Edit the **Translator Prompt** field to change how the AI translates. Use `{{slot}}` for the target language, `{{slot::from}}` for the source language, `{{slot::content}}` to embed the text inline, and `{{slot::tnote}}` for per-character translator notes.
+      </Step>
+      <Step title="(Optional) Set max response tokens">
+        Adjust **Translator Max Response** to control token limits for translation responses.
+      </Step>
+    </Steps>
+
+    <Tip>
+      LLM translation supports per-character **Translator Notes** — instructions you can add to a character card that tell the translator how to handle names, style, or specific vocabulary. Edit these in the character settings.
+    </Tip>
+  </Tab>
+
+  <Tab title="Bergamot (offline)">
+    ### Bergamot (local/offline)
+
+    Bergamot is a client-side neural machine translation engine developed by Mozilla for Firefox Translations. It runs **entirely in your browser** with no network requests — fully private and offline.
+
+    **How it works:**
+    - Models are downloaded from the [Mozilla Firefox Translations model registry](https://github.com/mozilla/firefox-translations-models) on first use.
+    - Downloaded models are cached in IndexedDB (the browser's local storage) so subsequent use is instant.
+    - Translation runs on your CPU/GPU via WebAssembly.
+
+    **Setup:**
+
+    <Steps>
+      <Step title="Select Bergamot in settings">
+        In **Settings → Translator**, choose **Bergamot**.
+      </Step>
+      <Step title="Wait for model download">
+        The first time you use a language pair, Risuai will download the translation model in the background. This may take a moment depending on your connection.
+      </Step>
+    </Steps>
+
+    **Supported language pairs:** Bergamot supports the same languages as Firefox Translations (English ↔ Spanish, French, German, Polish, Portuguese, Czech, Bulgarian, Estonian, and more). Check the [Firefox Translations model registry](https://github.com/mozilla/firefox-translations-models) for the full list.
+
+    <Note>
+      Bergamot supports HTML-aware translation when **HTML Translation** is enabled in settings, which preserves formatting tags in the AI's output.
+    </Note>
+
+    <Warning>
+      Bergamot works in the browser and web app. It may have limited availability in the desktop (Tauri) app depending on WebAssembly support.
+    </Warning>
+  </Tab>
+</Tabs>
+
+---
+
+## Translation cache
+
+Risuai caches translation results to avoid redundant API calls:
+
+- **In-memory cache:** Recent translations are stored in memory during a session. If the same text is translated again, the cached result is returned instantly.
+- **LLM translation cache:** When using the LLM backend, translations are persisted to IndexedDB (`LLMTranslateCache`). This cache survives page reloads and can be exported/imported as JSON.
+
+### Managing the LLM translation cache
+
+In **Settings → Translator**, you can:
+- **Export cache** — download all cached translations as a JSON file.
+- **Import cache** — load translations from a previously exported JSON file.
+- **Clear cache** — delete all cached LLM translations.
+
+---
+
+## HTML translation
+
+When translating the AI's rendered output (which may include Markdown-derived HTML), Risuai translates at the DOM level to preserve formatting. Script and style tags are always skipped.
+
+The **Combine Translation** setting merges paragraph content before translating, which can improve coherence for models that use many short `<br>`-separated lines.
+
+---
+
+## Advanced: regex post-processing
+
+After translation, Risuai applies any `edittrans` regex scripts defined on the current character or active modules. This lets you make systematic text substitutions on the translated output — for example, correcting name romanizations or fixing known translation artifacts.
+
+See the [Regex Scripts](/customization/regex-scripts) documentation for details on writing `edittrans` scripts.
